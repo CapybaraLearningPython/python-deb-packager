@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "package": "rayx-upper-computer",
+  "version": "0.1.0",
+  "maintainer": "Eric <eric@example.com>",
+  "display_name": "RayX Upper Computer",
+  "description": "RayX upper-computer service for the robot.",
+  "architecture": "auto",
+  "project_dir": "/Users/lixinchen/projects/little_dinosaur/rayx_upper_computer",
+  "include": [
+    "core/**",
+    "tools/mock_robotd.py",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "exclude": [
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "tests/**",
+    "docs/**"
+  ],
+  "install_root": "/home/radxa/rayx_upper_computer",
+  "python": "{root}/.venv/bin/python",
+  "requirements": "uv.lock",
+  "env_files": [
+    {
+      "source": ".env",
+      "target": "{root}/.env",
+      "mode": "0644"
+    }
+  ],
+  "services": [
+    {
+      "name": "rayx",
+      "exec": ["-m", "core", "serve"],
+      "description": "RayX upper-computer service",
+      "user": "radxa",
+      "group": "radxa",
+      "supplementary_groups": ["robot", "audio"],
+      "environment": {
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "working_directory": "{root}",
+      "after": ["network-online.target", "robotd.service"],
+      "wants": ["network-online.target"],
+      "restart": "on-failure",
+      "restart_sec": 10,
+      "timeout_stop_sec": 20,
+      "memory_max": "512M",
+      "runtime_directory": "robot",
+      "runtime_directory_mode": "0770",
+      "runtime_directory_preserve": true,
+      "unit_path": "/lib/systemd/system/rayx.service"
+    }
+  ],
+  "cleanup_paths": [
+    "/etc/systemd/system/rayx.service",
+    "/etc/systemd/system/rayx.service.d"
+  ],
+  "output_dir": "dist"
+}

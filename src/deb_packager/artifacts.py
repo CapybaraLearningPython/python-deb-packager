@@ -1,0 +1,180 @@
+"""生成 deb 里的元数据、systemd unit 和维护脚本。
+
+所有内容都由模板生成，profile 里不能直接塞任意 shell。这样 OTA 侧的
+postinst/prerm 行为是可预期、可校验的。
+"""
+
+from __future__ import annotations
+
+import re
+import shlex
+
+from deb_packager.models import Profile, ServiceConfig, render
+
+_SAFE_ARG = re.compile(r"^[A-Za-z0-9_@%+=:,./-]+$")
+_UNSAFE_CLEANUP = {"/", "/etc", "/usr", "/lib", "/home", "/opt", "/var", "/var/lib"}
+
+
+def systemd_quote(value: str) -> str:
+    """按 systemd 的规则给一个参数加引号。"""
+    if _SAFE_ARG.fullmatch(value):
+        return value
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    return f'"{escaped}"'
+
+
+def render_unit(profile: Profile, service: ServiceConfig) -> str:
+    """生成一个 service unit 的文本。"""
+    root = profile.resolved_install_root()
+    python = profile.resolved_python()
+    vendor = f"{root.rstrip('/')}/vendor"
+
+    def expand(value: str) -> str:
+        return render(
+            value,
+            root=root,
+            package=profile.package,
+            python=python,
+            name=service.name,
+        )
+
+    exec_args = [expand(item) for item in service.exec]
+    command = " ".join([systemd_quote(python), *(systemd_quote(arg) for arg in exec_args)])
+
+    environment: dict[str, str] = {}
+    for key, value in service.environment.items():
+        environment[key] = expand(value)
+    current_pythonpath = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = (
+        f"{vendor}:{current_pythonpath}" if current_pythonpath else vendor
+    )
+
+    lines = [
+        "[Unit]",
+        f"Description={service.description or profile.display_name or profile.package}",
+    ]
+    if service.after:
+        lines.append("After=" + " ".join(service.after))
+    if service.wants:
+        lines.append("Wants=" + " ".join(service.wants))
+    lines.extend(
+        [
+            "",
+            "[Service]",
+            "Type=simple",
+            f"User={service.user}",
+        ]
+    )
+    if service.group:
+        lines.append(f"Group={service.group}")
+    if service.supplementary_groups:
+        lines.append("SupplementaryGroups=" + " ".join(service.supplementary_groups))
+    lines.append(f"WorkingDirectory={expand(service.working_directory)}")
+    for key, value in environment.items():
+        lines.append(f"Environment={systemd_quote(f'{key}={value}')}")
+    lines.append(f"ExecStart={command}")
+    lines.append(f"Restart={service.restart}")
+    lines.append(f"RestartSec={service.restart_sec}")
+    lines.append(f"TimeoutStopSec={service.timeout_stop_sec}")
+    if service.memory_max:
+        lines.append(f"MemoryMax={service.memory_max}")
+    if service.runtime_directory:
+        lines.append(f"RuntimeDirectory={service.runtime_directory}")
+        lines.append(f"RuntimeDirectoryMode={service.runtime_directory_mode}")
+        if service.runtime_directory_preserve:
+            lines.append("RuntimeDirectoryPreserve=yes")
+    lines.extend(["", "[Install]", "WantedBy=multi-user.target", ""])
+    return "\n".join(lines)
+
+
+def _description_lines(profile: Profile) -> list[str]:
+    first = profile.display_name or profile.package
+    details = profile.description.strip().splitlines()
+    lines = [f"Description: {first}"]
+    lines.extend(f" {line}" if line else " ." for line in details)
+    return lines
+
+
+def render_control(profile: Profile, architecture: str) -> str:
+    """生成 DEBIAN/control。"""
+    lines = [
+        f"Package: {profile.package}",
+        f"Version: {profile.version}",
+        f"Architecture: {architecture}",
+        f"Maintainer: {profile.maintainer}",
+        "Section: misc",
+        "Priority: optional",
+    ]
+    if profile.depends:
+        lines.append("Depends: " + ", ".join(profile.depends))
+    lines.extend([*_description_lines(profile), ""])
+    return "\n".join(lines)
+
+
+def _cleanup_paths(profile: Profile) -> list[str]:
+    root = profile.resolved_install_root()
+    python = profile.resolved_python()
+    result: list[str] = []
+    for pattern in profile.cleanup_paths:
+        path = render(pattern, root=root, package=profile.package, python=python)
+        if not path.startswith("/"):
+            raise ValueError(f"cleanup path must be absolute: {path}")
+        if path.rstrip("/") in _UNSAFE_CLEANUP:
+            raise ValueError(f"refusing to clean dangerous path: {path}")
+        result.append(path)
+    return result
+
+
+def render_postinst(profile: Profile) -> str:
+    """生成 postinst：清旧 unit、注册并重启服务。"""
+    services = [service.name for service in profile.services]
+    lines = [
+        "#!/bin/sh",
+        "set -e",
+        "",
+        "# 清理旧版 deploy 脚本留下的 unit/drop-in，避免 /etc 覆盖 /lib。",
+    ]
+    for path in _cleanup_paths(profile):
+        lines.append(f"rm -rf {shlex.quote(path)}")
+    lines.extend(
+        [
+            "",
+            "systemctl daemon-reload || true",
+        ]
+    )
+    for name in services:
+        quoted = shlex.quote(name)
+        lines.append(f"systemctl enable {quoted} >/dev/null 2>&1 || true")
+    for name in services:
+        quoted = shlex.quote(name)
+        lines.extend(
+            [
+                f"systemctl restart {quoted} || true",
+                "i=0",
+                "while [ $i -lt 5 ]; do",
+                f"    systemctl is-active --quiet {quoted} && break",
+                "    i=$((i + 1))",
+                "    sleep 1",
+                "done",
+                f"systemctl is-active --quiet {quoted} "
+                f'|| echo "warning: {name} is not active" >&2',
+            ]
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_prerm(profile: Profile) -> str:
+    """生成 prerm：删除或反配置前停服务。"""
+    lines = ["#!/bin/sh", "set -e", 'case "$1" in', "    remove|deconfigure)"]
+    for service in profile.services:
+        quoted = shlex.quote(service.name)
+        lines.append(f"        systemctl stop {quoted} || true")
+        lines.append(f"        systemctl disable {quoted} || true")
+    lines.extend(["        ;;", "esac", ""])
+    return "\n".join(lines)
+
+
+def render_postrm(profile: Profile) -> str:
+    """生成 postrm：文件删除后重新加载 systemd。"""
+    return "\n".join(["#!/bin/sh", "set -e", "", "systemctl daemon-reload || true", ""])

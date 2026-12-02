@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>deb-packager</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #2a2f3a;
+      --text: #e6e8ee;
+      --muted: #9aa3b2;
+      --accent: #4f8cff;
+      --good: #3ccf91;
+      --bad: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+    header .hint { color: var(--muted); font-size: 12px; }
+    main {
+      display: grid;
+      grid-template-columns: 220px minmax(420px, 1fr) 380px;
+      gap: 12px;
+      padding: 12px;
+      height: calc(100vh - 53px);
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+    button {
+      font: inherit;
+      border: 1px solid var(--border);
+      background: #222733;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    input {
+      width: 100%;
+      font: inherit;
+      color: var(--text);
+      background: #11141a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin: 2px 0 8px;
+    }
+    label { color: var(--muted); font-size: 12px; }
+    .list { display: flex; flex-direction: column; gap: 4px; }
+    .list button { text-align: left; width: 100%; }
+    .list button.active { border-color: var(--accent); color: var(--accent); }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    textarea {
+      width: 100%;
+      height: calc(100vh - 240px);
+      resize: vertical;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      background: #11141a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    pre#log {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      min-height: 180px;
+      max-height: 48vh;
+      overflow: auto;
+      background: #11141a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .status { font-size: 12px; color: var(--muted); margin: 8px 0; }
+    .status.ok { color: var(--good); }
+    .status.err { color: var(--bad); }
+    .links a { color: var(--accent); margin-right: 12px; }
+    .muted { color: var(--muted); }
+    .spacer { height: 8px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>deb-packager</h1>
+  <span class="hint">只构建，不安装；密码不会保存</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Profiles</h2>
+    <div class="row">
+      <button onclick="newProfile()">新建</button>
+      <button onclick="loadProfiles()">刷新</button>
+    </div>
+    <div class="spacer"></div>
+    <div id="profile-list" class="list"></div>
+    <div class="spacer"></div>
+    <h2>目标机</h2>
+    <label>Host</label>
+    <input id="host" placeholder="192.168.10.72">
+    <label>User</label>
+    <input id="user" placeholder="ubuntu">
+    <label>Password</label>
+    <input id="password" type="password" autocomplete="off">
+    <label>Port</label>
+    <input id="port" type="number" value="22">
+    <label><input id="force" type="checkbox" style="width:auto"> 覆盖已有产物</label>
+    <div class="spacer"></div>
+    <button id="build-btn" class="primary" onclick="startBuild()">构建</button>
+    <div id="build-status" class="status"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Profile JSON</h2>
+    <div class="row">
+      <button onclick="saveProfile()">保存</button>
+      <button onclick="validateProfile()">校验</button>
+    </div>
+    <div class="spacer"></div>
+    <textarea id="profile-json" spellcheck="false"></textarea>
+  </section>
+
+  <section class="panel">
+    <h2>日志</h2>
+    <pre id="log"></pre>
+    <div id="artifacts" class="links"></div>
+  </section>
+</main>
+<script>
+let current = null;
+let pollTimer = null;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!response.ok) {
+    const detail = body && body.detail ? JSON.stringify(body.detail) : text;
+    throw new Error(detail || response.statusText);
+  }
+  return body;
+}
+
+function setStatus(text, kind = "") {
+  const node = document.getElementById("build-status");
+  node.textContent = text;
+  node.className = "status" + (kind ? " " + kind : "");
+}
+
+function setLog(lines) {
+  const node = document.getElementById("log");
+  node.textContent = lines.join("\n");
+  node.scrollTop = node.scrollHeight;
+}
+
+async function loadProfiles() {
+  const list = document.getElementById("profile-list");
+  list.innerHTML = "";
+  const profiles = await api("/api/profiles");
+  for (const item of profiles) {
+    const button = document.createElement("button");
+    button.textContent = item.name + (item.valid === false ? " (invalid)" : "");
+    button.onclick = () => openProfile(item.name, button);
+    list.appendChild(button);
+  }
+  if (!current && profiles.length) {
+    openProfile(profiles[0].name, list.firstChild);
+  }
+}
+
+async function openProfile(name, button) {
+  current = name;
+  for (const child of document.querySelectorAll("#profile-list button")) {
+    child.classList.remove("active");
+  }
+  if (button) button.classList.add("active");
+  const data = await api("/api/profiles/" + encodeURIComponent(name));
+  document.getElementById("profile-json").value = JSON.stringify(data, null, 2);
+  setStatus("已加载 " + name);
+}
+
+async function saveProfile() {
+  if (!current) return setStatus("先选一个 profile", "err");
+  try {
+    const payload = JSON.parse(document.getElementById("profile-json").value);
+    await api("/api/profiles/" + encodeURIComponent(current), {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    setStatus("已保存 " + current, "ok");
+    await loadProfiles();
+  } catch (error) {
+    setStatus("保存失败：" + error.message, "err");
+  }
+}
+
+async function validateProfile() {
+  try {
+    const payload = JSON.parse(document.getElementById("profile-json").value);
+    const result = await api("/api/validate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (!result.ok) {
+      setStatus("校验失败：" + JSON.stringify(result.errors), "err");
+    } else {
+      setStatus("校验通过：" + result.package + " " + result.version, "ok");
+    }
+  } catch (error) {
+    setStatus("校验失败：" + error.message, "err");
+  }
+}
+
+async function newProfile() {
+  const name = prompt("profile 名称（文件名）");
+  if (!name) return;
+  try {
+    await api("/api/profiles", { method: "POST", body: JSON.stringify({ name }) });
+    await loadProfiles();
+    await openProfile(name);
+  } catch (error) {
+    setStatus("新建失败：" + error.message, "err");
+  }
+}
+
+async function startBuild() {
+  if (!current) return setStatus("先选一个 profile", "err");
+  const host = document.getElementById("host").value.trim();
+  const user = document.getElementById("user").value.trim();
+  const password = document.getElementById("password").value;
+  if (!host || !user || !password) return setStatus("host/user/password 都要填", "err");
+
+  const button = document.getElementById("build-btn");
+  button.disabled = true;
+  setStatus("构建中...");
+  document.getElementById("artifacts").innerHTML = "";
+  setLog([]);
+  try {
+    const created = await api("/api/build", {
+      method: "POST",
+      body: JSON.stringify({
+        profile: current,
+        host,
+        user,
+        password,
+        port: Number(document.getElementById("port").value || 22),
+        force: document.getElementById("force").checked,
+      }),
+    });
+    pollJob(created.job, button);
+  } catch (error) {
+    button.disabled = false;
+    setStatus("启动失败：" + error.message, "err");
+  }
+}
+
+function pollJob(jobId, button) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      const job = await api("/api/jobs/" + jobId);
+      setLog(job.logs || []);
+      setStatus(job.status === "running" ? "构建中..." : job.status);
+      if (job.status === "running") return;
+      clearInterval(pollTimer);
+      pollTimer = null;
+      button.disabled = false;
+      if (job.status === "succeeded" && job.result) {
+        setStatus("构建成功：" + job.result.deb, "ok");
+        const base = "/api/jobs/" + jobId + "/download/";
+        document.getElementById("artifacts").innerHTML =
+          `<a href="${base}deb">下载 deb</a>` +
+          `<a href="${base}manifest">manifest.json</a>` +
+          `<a href="${base}sha256">.sha256</a>`;
+      } else {
+        setStatus("构建失败：" + (job.error || "unknown"), "err");
+      }
+    } catch (error) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      button.disabled = false;
+      setStatus("查询状态失败：" + error.message, "err");
+    }
+  }, 700);
+}
+
+loadProfiles().catch(error => setStatus("加载 profile 失败：" + error.message, "err"));
+</script>
+</body>
+</html>
