@@ -11,12 +11,14 @@
 不安装、不重启服务，不处理 A/B 槽、回滚、签名或 OTA 编排。安装和升级由
 OTA 侧负责。
 
+完整使用说明见 [docs/references/deb-packager-user-manual.md](docs/references/deb-packager-user-manual.md)。
+
 ## 做什么
 
 - 按 profile 描述，把任意 Python + systemd 项目的代码、`.env`、依赖打进 deb
 - 在目标 arm64/amd64 Linux 机器上通过 SSH 执行依赖安装和 `dpkg-deb`
-- 目标机只提供 Python 解释器，依赖装在包内 `vendor/`，由 unit 的
-  `PYTHONPATH` 指向
+- 依赖支持两种落点：systemd 项目装在包内 `vendor/`，由 unit 的 `PYTHONPATH`
+  指向；脚本自启的项目可把 venv 整体打进 deb
 - 代码必须 git clean，用 `git archive HEAD` 导出，manifest 记录 commit
 - 首次 SSH 连接自动接受主机指纹并记录到
   `~/.config/deb-packager/known_hosts`
