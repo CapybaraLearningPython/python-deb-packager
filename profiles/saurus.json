@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "package": "saurus",
+  "version": "0.1.0",
+  "maintainer": "you@example.com",
+  "description": "Saurus agent",
+  "display_name": "saurus",
+  "architecture": "auto",
+  "depends": [
+    "libportaudio2"
+  ],
+  "project_dir": "/Users/lixinchen/projects/saurus",
+  "include": [],
+  "exclude": [
+    "tests/**",
+    "docs/**",
+    "**/__pycache__/**"
+  ],
+  "install_root": "/home/radxa/saurus",
+  "python": "{root}/.venv/bin/python",
+  "requirements": "auto",
+  "env_files": [
+    {
+      "source": ".env",
+      "target": "{root}/.env",
+      "mode": "0644"
+    }
+  ],
+  "services": [
+    {
+      "name": "saurus",
+      "exec": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8050"
+      ],
+      "description": "Saurus agent",
+      "user": "radxa",
+      "group": "radxa",
+      "supplementary_groups": [],
+      "environment": {
+        "PYTHONUNBUFFERED": "1"
+      },
+      "working_directory": "{root}",
+      "after": [
+        "network-online.target"
+      ],
+      "wants": [
+        "network-online.target"
+      ],
+      "restart": "on-failure",
+      "restart_sec": 10,
+      "timeout_stop_sec": 20,
+      "runtime_directory_mode": "0770",
+      "runtime_directory_preserve": false,
+      "unit_path": "/lib/systemd/system/{name}.service"
+    }
+  ],
+  "cleanup_paths": [
+    "/etc/systemd/system/saurus.service",
+    "/etc/systemd/system/saurus.service.d"
+  ],
+  "output_dir": "dist",
+  "keep_remote": false
+}
