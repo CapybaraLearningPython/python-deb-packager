@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 VERSION_RE = re.compile(r"^[0-9][A-Za-z0-9.+~:-]*$")
 SERVICE_RE = re.compile(r"^[A-Za-z0-9_.@-]+$")
+USER_RE = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}$")
 
 PlaceholderValue = str
 
@@ -140,9 +142,13 @@ class Profile(BaseModel):
     install_root: str = "/opt/{package}"
     python: str = "{root}/.venv/bin/python"
     requirements: Literal["auto", "uv.lock", "requirements.txt"] = "auto"
+    dependencies_mode: Literal["auto", "vendor", "venv", "none"] = "auto"
+    base_python: str | None = None
     env_files: list[EnvFile] = Field(default_factory=list)
     services: list[ServiceConfig] = Field(default_factory=list)
     cleanup_paths: list[str] = Field(default_factory=list)
+    install_user: str | None = None
+    writable_paths: list[str] = Field(default_factory=list)
     output_dir: str = "dist"
     keep_remote: bool = False
 
@@ -181,6 +187,36 @@ class Profile(BaseModel):
             raise ValueError("output_dir must not be empty")
         return value
 
+    @field_validator("install_user")
+    @classmethod
+    def _validate_install_user(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        if not USER_RE.fullmatch(value):
+            raise ValueError("install_user must be a local user name")
+        return value
+
+    @field_validator("base_python")
+    @classmethod
+    def _validate_base_python(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        if not value.startswith("/"):
+            raise ValueError("base_python must be an absolute path on the target")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_writable_paths(self) -> Profile:
+        if self.writable_paths and not self.install_user:
+            raise ValueError("writable_paths requires install_user")
+        return self
+
     @model_validator(mode="after")
     def _validate_services(self) -> Profile:
         names = [service.name for service in self.services]
@@ -196,6 +232,23 @@ class Profile(BaseModel):
         """展开解释器路径。"""
         root = self.resolved_install_root()
         return render(self.python, root=root, package=self.package)
+
+    def resolved_dependencies_mode(self) -> Literal["vendor", "venv", "none"]:
+        """auto：有服务用 vendor，没有服务用打包的 venv。"""
+        if self.dependencies_mode == "auto":
+            return "vendor" if self.services else "venv"
+        return self.dependencies_mode
+
+    def resolved_venv_root(self) -> str:
+        """venv 根目录，来自解释器路径的 `<venv>/bin/python*`。"""
+        path = PurePosixPath(self.resolved_python())
+        if path.parent.name != "bin" or not path.name.startswith("python"):
+            raise ValueError("venv 模式下 python 必须是 <venv>/bin/python*")
+        venv = str(path.parent.parent)
+        root = self.resolved_install_root().rstrip("/") or "/"
+        if venv == root or not venv.startswith(root + "/"):
+            raise ValueError("venv 模式下 venv 必须是 install_root 的子目录")
+        return venv
 
     def service_unit_path(self, service: ServiceConfig) -> str:
         root = self.resolved_install_root()

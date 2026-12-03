@@ -273,9 +273,13 @@ class SshClient:
         )
 
     def mktemp_dir(self, prefix: str = "deb-packager.") -> str:
-        """在目标机创建临时目录。"""
+        """在目标机创建临时目录。
+
+        用 /var/tmp 而不是 /tmp：很多板子的 /tmp 是 tmpfs，会被算进内存，
+        几百 MB 的 venv 容易触发 OOM。
+        """
         result = self.run(
-            f"mktemp -d /tmp/{prefix}XXXXXX",
+            f"mktemp -d /var/tmp/{prefix}XXXXXX",
             check=True,
             log_output=False,
         )

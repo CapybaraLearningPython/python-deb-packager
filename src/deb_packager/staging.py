@@ -15,6 +15,7 @@ from deb_packager.artifacts import (
     render_control,
     render_postinst,
     render_postrm,
+    render_preinst,
     render_prerm,
     render_unit,
 )
@@ -86,8 +87,9 @@ def build_stage(
 
     install_dir = _target_path(stage, root)
     _copy_tree(source, install_dir)
-    (install_dir / "vendor").mkdir(parents=True, exist_ok=True)
-    (install_dir / "vendor" / ".keep").write_text("", encoding="utf-8")
+    if profile.resolved_dependencies_mode() == "vendor":
+        (install_dir / "vendor").mkdir(parents=True, exist_ok=True)
+        (install_dir / "vendor" / ".keep").write_text("", encoding="utf-8")
 
     env_files: list[EnvFileInfo] = []
     for item in profile.env_files:
@@ -124,6 +126,7 @@ def build_stage(
     debian = stage / "DEBIAN"
     debian.mkdir(parents=True, exist_ok=True)
     _write(debian / "control", render_control(profile, architecture), 0o644)
+    _write(debian / "preinst", render_preinst(profile), 0o755)
     _write(debian / "postinst", render_postinst(profile), 0o755)
     _write(debian / "prerm", render_prerm(profile), 0o755)
     _write(debian / "postrm", render_postrm(profile), 0o755)

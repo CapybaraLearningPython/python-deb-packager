@@ -51,7 +51,7 @@ def test_build_stage_layout(tmp_path: Path) -> None:
 
     control = (tmp_path / "stage" / "DEBIAN" / "control").read_text()
     assert "Architecture: arm64" in control
-    for name in ("postinst", "prerm", "postrm"):
+    for name in ("preinst", "postinst", "prerm", "postrm"):
         path = tmp_path / "stage" / "DEBIAN" / name
         assert path.is_file()
         assert path.stat().st_mode & 0o111
@@ -59,3 +59,30 @@ def test_build_stage_layout(tmp_path: Path) -> None:
     assert stage.install_root == "/opt/sample-app"
     assert stage.env_files[0].target == "/opt/sample-app/.env"
     assert "opt/sample-app/app/main.py" in stage.files
+
+
+def test_venv_mode_skips_vendor_and_writes_preinst(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    (source / "app").mkdir(parents=True)
+    (source / "app" / "main.py").write_text("print('hi')\n", encoding="utf-8")
+
+    profile = Profile.model_validate(
+        {
+            "package": "sample-app",
+            "version": "0.1.0",
+            "maintainer": "test@example.com",
+            "project_dir": str(tmp_path),
+            "install_root": "/opt/{package}",
+            "python": "{root}/.venv/bin/python",
+            "dependencies_mode": "venv",
+            "services": [],
+        }
+    )
+
+    build_stage(profile, source, tmp_path / "stage", architecture="arm64")
+    root = tmp_path / "stage" / "opt" / "sample-app"
+    assert not (root / "vendor").exists()
+
+    preinst = (tmp_path / "stage" / "DEBIAN" / "preinst").read_text()
+    assert "rm -rf /opt/sample-app/.venv" in preinst
+    assert (tmp_path / "stage" / "DEBIAN" / "preinst").stat().st_mode & 0o111

@@ -678,7 +678,26 @@
               </div>
               <div class="field"><label for="p-output">产物目录</label><input id="p-output" placeholder="dist"></div>
             </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="p-deps-mode">依赖安装方式</label>
+                <select id="p-deps-mode">
+                  <option value="auto">自动（有服务 → vendor，无服务 → venv）</option>
+                  <option value="vendor">vendor（unit 用 PYTHONPATH）</option>
+                  <option value="venv">venv（打包进 deb）</option>
+                  <option value="none">none（不装依赖）</option>
+                </select>
+              </div>
+              <div class="field"><label for="p-base-python">基础解释器（venv 模式）</label><input id="p-base-python" placeholder="留空则取现有解释器的 sys._base_executable"></div>
+            </div>
             <label class="checkline"><input id="p-keep-remote" type="checkbox"> 保留目标机临时目录（用于排查）</label>
+            <div class="grid-2" style="margin-top:12px">
+              <div class="field"><label for="p-install-user">安装后属主</label><input id="p-install-user" placeholder="radxa（留空不改权限）"></div>
+              <div class="field">
+                <div class="label-row"><label for="p-writable">运行期可写目录</label><span class="hint">每行一个，chown 给属主</span></div>
+                <textarea id="p-writable" rows="2" placeholder="{root}/config"></textarea>
+              </div>
+            </div>
           </section>
 
           <section id="section-cleanup" class="config-section" role="tabpanel">
@@ -1238,7 +1257,11 @@ function readForm(base = model || {}) {
     install_root: val("p-root") || "/opt/{package}",
     python: val("p-python") || "{root}/.venv/bin/python",
     requirements: $("p-requirements").value,
+    dependencies_mode: $("p-deps-mode").value,
+    base_python: val("p-base-python") || null,
     cleanup_paths: lines("p-cleanup"),
+    install_user: val("p-install-user") || null,
+    writable_paths: lines("p-writable"),
     output_dir: val("p-output") || "dist",
     keep_remote: $("p-keep-remote").checked,
   });
@@ -1259,8 +1282,12 @@ function fillForm(profile) {
   $("p-root").value = profile.install_root || "/opt/{package}";
   $("p-python").value = profile.python || "{root}/.venv/bin/python";
   $("p-requirements").value = profile.requirements || "auto";
+  $("p-deps-mode").value = profile.dependencies_mode || "auto";
+  $("p-base-python").value = profile.base_python || "";
   $("p-output").value = profile.output_dir || "dist";
   $("p-keep-remote").checked = !!profile.keep_remote;
+  $("p-install-user").value = profile.install_user || "";
+  $("p-writable").value = (profile.writable_paths || []).join("\n");
   $("p-cleanup").value = (profile.cleanup_paths || []).join("\n");
 
   $("env-files").innerHTML = "";

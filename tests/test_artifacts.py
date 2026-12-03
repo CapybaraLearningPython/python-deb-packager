@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
 from deb_packager.artifacts import (
     render_control,
     render_postinst,
     render_postrm,
+    render_preinst,
     render_prerm,
     render_unit,
 )
@@ -77,6 +80,42 @@ def test_render_scripts() -> None:
     assert "systemctl daemon-reload" in postinst
     assert "systemctl enable sample-app" in postinst
     assert "systemctl restart sample-app" in postinst
+    assert "chown" not in postinst
+
+
+def test_postinst_chowns_writable_paths() -> None:
+    profile = _profile().model_copy(
+        update={
+            "install_user": "ubuntu",
+            "writable_paths": ["{root}/logs", "{root}/config"],
+        }
+    )
+    postinst = render_postinst(profile)
+    assert "if getent passwd ubuntu >/dev/null 2>&1; then" in postinst
+    assert "mkdir -p /opt/sample-app/logs" in postinst
+    assert "chown -R ubuntu: /opt/sample-app/logs" in postinst
+    assert "chown -R ubuntu: /opt/sample-app/config" in postinst
+    assert "warning: install_user ubuntu not found" in postinst
+
+
+def test_postinst_rejects_writable_path_outside_root() -> None:
+    profile = _profile().model_copy(
+        update={"install_user": "ubuntu", "writable_paths": ["/etc/robot"]}
+    )
+    with pytest.raises(ValueError):
+        render_postinst(profile)
+
+
+def test_venv_mode_skips_vendor_and_cleans_old_venv() -> None:
+    profile = _profile().model_copy(update={"dependencies_mode": "venv"})
+    unit = render_unit(profile, profile.services[0])
+    assert "PYTHONPATH" not in unit
+
+    preinst = render_preinst(profile)
+    assert "rm -rf /opt/sample-app/.venv" in preinst
+
+    vendor_preinst = render_preinst(_profile())
+    assert "rm -rf" not in vendor_preinst
 
     prerm = render_prerm(profile)
     assert "systemctl stop sample-app" in prerm

@@ -90,9 +90,13 @@ uv run deb-packager list
 | `install_root` | 目标安装目录，支持 `{package}` |
 | `python` | 目标机解释器，默认 `{root}/.venv/bin/python` |
 | `requirements` | `auto` / `uv.lock` / `requirements.txt` |
+| `dependencies_mode` | `auto` / `vendor` / `venv` / `none`；auto = 有服务用 vendor，无服务用打包的 venv |
+| `base_python` | venv 模式的基础解释器；留空则取现有解释器的 `sys._base_executable` |
 | `env_files` | 从构建机带进包的外部文件；`source` 可以是不入库的 `.env` |
 | `services` | systemd unit 列表，全部由模板生成 |
 | `cleanup_paths` | postinst 里删除的旧 unit/drop-in，例如 `deploy.sh` 遗留文件 |
+| `install_user` | 可选；安装后把可写目录 chown 给这个用户（用其登录组） |
+| `writable_paths` | 运行期需要写入的目录，每项渲染后必须在 `install_root` 内；`{root}` 表示整个安装目录 |
 | `output_dir` | 产物目录，默认 `dist/` |
 | `keep_remote` | 保留目标机临时目录，排查用 |
 
@@ -109,13 +113,17 @@ gitignore，所以不会被 `git archive` 带进来，必须显式声明。manif
 3. `uv export` 从 `uv.lock` 生成 `requirements.txt`（或直接用 requirements.txt）
 4. SSH 连接目标机，读取 `dpkg --print-architecture`
 5. 确认 profile 指定的解释器存在，读取 Python 版本
-6. 上传 staging，使用目标机 Python + uv 把依赖装到 `vendor/`
+6. 上传 staging，按 `dependencies_mode` 安装依赖：vendor 模式用目标机 Python + uv 装到 `vendor/`；venv 模式在 staging 里创建 `<venv>`（基础解释器来自 `base_python` 或现有解释器的 `sys._base_executable`），装完再把脚本里的临时路径改回安装路径
 7. 在目标机执行 `dpkg-deb --root-owner-group --build`
 8. 校验 deb 文件列表，下载到 `dist/<package>/<version>/`
 9. 生成 manifest 和 sha256
 
 依赖安装只允许 wheel：`uv pip install --no-build`。缺 sdist 或需要编译的
 包会直接失败，不会静默生成一个装不上的包。
+
+安装后的文件默认归 `root` 只读。服务在运行期要写安装目录里的日志或配置时，
+配置 `install_user` 和 `writable_paths`，postinst 会创建并 `chown -R` 这些
+目录；代码和 `vendor/` 仍保持 root 所有。
 
 ## 产物
 

@@ -74,6 +74,11 @@ def _validate(profile_path: str) -> Profile:
     print(f"repo: {repo_root} prefix={prefix or '.'} commit={commit}")
     print(f"install_root: {profile.resolved_install_root()}")
     print(f"python: {profile.resolved_python()}")
+    mode = profile.resolved_dependencies_mode()
+    print(f"dependencies: {mode}")
+    if mode == "venv":
+        print(f"venv: {profile.resolved_venv_root()}")
+        print(f"base_python: {profile.base_python or '<auto: sys._base_executable>'}")
     print(f"services: {', '.join(service.name for service in profile.services) or '-'}")
     for item in profile.env_files:
         source = Path(item.source).expanduser()

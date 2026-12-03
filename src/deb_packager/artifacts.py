@@ -44,10 +44,11 @@ def render_unit(profile: Profile, service: ServiceConfig) -> str:
     environment: dict[str, str] = {}
     for key, value in service.environment.items():
         environment[key] = expand(value)
-    current_pythonpath = environment.get("PYTHONPATH")
-    environment["PYTHONPATH"] = (
-        f"{vendor}:{current_pythonpath}" if current_pythonpath else vendor
-    )
+    if profile.resolved_dependencies_mode() == "vendor":
+        current_pythonpath = environment.get("PYTHONPATH")
+        environment["PYTHONPATH"] = (
+            f"{vendor}:{current_pythonpath}" if current_pythonpath else vendor
+        )
 
     lines = [
         "[Unit]",
@@ -125,8 +126,68 @@ def _cleanup_paths(profile: Profile) -> list[str]:
     return result
 
 
+def _writable_paths(profile: Profile) -> list[str]:
+    """把运行期可写目录展开成绝对路径，并限制在安装目录内。"""
+    if not profile.install_user:
+        return []
+    root = profile.resolved_install_root().rstrip("/") or "/"
+    python = profile.resolved_python()
+    result: list[str] = []
+    for pattern in profile.writable_paths:
+        if not pattern.strip():
+            continue
+        path = render(pattern, root=root, package=profile.package, python=python)
+        if not path.startswith("/"):
+            raise ValueError(f"writable path must be absolute: {path}")
+        normalized = path.rstrip("/") or "/"
+        if normalized != root and not normalized.startswith(root + "/"):
+            raise ValueError(f"writable path must be inside {root}: {path}")
+        result.append(path)
+    return result
+
+
+def _render_ownership(profile: Profile) -> list[str]:
+    """生成 postinst 里的目录创建与 chown 片段。"""
+    paths = _writable_paths(profile)
+    if not paths:
+        return []
+    user = profile.install_user or ""
+    # chown 的 "user:" 形式使用该用户的登录组。
+    owner = shlex.quote(f"{user}:")
+    lines = [f"if getent passwd {shlex.quote(user)} >/dev/null 2>&1; then"]
+    for path in paths:
+        quoted = shlex.quote(path)
+        lines.append(f"    mkdir -p {quoted}")
+        lines.append(f"    chown -R {owner} {quoted} || true")
+    lines.extend(
+        [
+            "else",
+            f"    echo 'warning: install_user {user} not found, skip chown' >&2",
+            "fi",
+        ]
+    )
+    return lines
+
+
+def render_preinst(profile: Profile) -> str:
+    """venv 模式下先删旧 venv，避免手工部署留下的文件混进新包。"""
+    lines = ["#!/bin/sh", "set -e", ""]
+    if profile.resolved_dependencies_mode() == "venv":
+        venv = profile.resolved_venv_root()
+        lines.extend(
+            [
+                "# 旧 venv 不受 dpkg 追踪，先删掉再解包。",
+                f"if [ -f {shlex.quote(venv + '/pyvenv.cfg')} ]; then",
+                f"    rm -rf {shlex.quote(venv)}",
+                "fi",
+                "",
+            ]
+        )
+    return "\n".join(lines)
+
+
 def render_postinst(profile: Profile) -> str:
-    """生成 postinst：清旧 unit、注册并重启服务。"""
+    """生成 postinst：清旧 unit、修可写目录权限、注册并重启服务。"""
     services = [service.name for service in profile.services]
     lines = [
         "#!/bin/sh",
@@ -136,6 +197,9 @@ def render_postinst(profile: Profile) -> str:
     ]
     for path in _cleanup_paths(profile):
         lines.append(f"rm -rf {shlex.quote(path)}")
+    ownership = _render_ownership(profile)
+    if ownership:
+        lines.extend(["", "# 运行期需要写入的目录，chown 给安装用户。", *ownership])
     lines.extend(
         [
             "",

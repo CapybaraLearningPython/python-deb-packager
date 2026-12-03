@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -128,6 +129,59 @@ def _requirements_install_command(
     )
 
 
+def _resolve_base_python(
+    ssh: SshClient,
+    profile: Profile,
+    python: str,
+) -> str:
+    """venv 模式的基础解释器：显式配置优先，否则取现有 venv 的真实解释器。"""
+    if profile.base_python:
+        base = profile.base_python
+        check = ssh.run(f"test -x {shlex.quote(base)}", check=False, log_output=False)
+        if check.exit_code != 0:
+            raise BuildError(f"base_python 不存在或不可执行：{base}")
+        return base
+
+    code = "import sys; print(sys._base_executable or sys.executable)"
+    probe = ssh.run(
+        f"{shlex.quote(python)} -c {shlex.quote(code)}",
+        check=False,
+        log_output=False,
+    )
+    base = probe.stdout.strip()
+    if probe.exit_code != 0 or not base:
+        raise BuildError(
+            f"无法从 {python} 推导基础解释器；请在 profile 里设置 base_python"
+        )
+    return base
+
+
+def _rewrite_venv_paths(ssh: SshClient, staged_venv: str, remote_stage: str) -> None:
+    """把 venv 里指向临时 staging 的路径改回安装后的路径。"""
+    pattern = shlex.quote(f"s|{remote_stage}||g")
+    for directory in (staged_venv, f"{staged_venv}/bin"):
+        ssh.run(
+            f"find {shlex.quote(directory)} -maxdepth 1 -type f "
+            f"-exec sed -i {pattern} {{}} +",
+            check=False,
+            log_output=False,
+        )
+
+
+def _remote_stage_stats(ssh: SshClient, remote_stage: str) -> tuple[int, int]:
+    """统计 staging 里（不含 DEBIAN）的文件数和字节数。"""
+    command = (
+        f"find {shlex.quote(remote_stage)} -type f "
+        f"! -path {shlex.quote(remote_stage + '/DEBIAN/*')} "
+        "-printf '%s\\n' | awk '{n++; s+=$1} END {print n+0, s+0}'"
+    )
+    result = ssh.run(command, check=False, log_output=False)
+    parts = result.stdout.split()
+    if len(parts) != 2:
+        return 0, 0
+    return int(parts[0]), int(parts[1])
+
+
 def _write_manifest(
     path: Path,
     *,
@@ -142,6 +196,10 @@ def _write_manifest(
     fingerprint: str | None,
     python: str,
     python_version: str,
+    dependencies_mode: str,
+    base_python: str | None,
+    install_files: int,
+    install_bytes: int,
     requirements_kind: str,
     requirements_sha: str,
     packages: list[str],
@@ -169,14 +227,16 @@ def _write_manifest(
             "pythonVersion": python_version,
         },
         "dependencies": {
+            "mode": dependencies_mode,
+            "basePython": base_python,
             "source": requirements_kind,
             "sha256": requirements_sha,
             "packages": packages,
         },
         "install": {
             "root": stage.install_root,
-            "files": len(stage.files),
-            "bytes": stage.total_bytes,
+            "files": install_files,
+            "bytes": install_bytes,
             "envFiles": [
                 {"target": item.target, "sha256": item.sha256, "size": item.size}
                 for item in stage.env_files
@@ -204,6 +264,12 @@ def build_package(
         log_lines.append(message)
         log(message)
 
+    mode = profile.resolved_dependencies_mode()
+    try:
+        venv_root = profile.resolved_venv_root() if mode == "venv" else None
+    except ValueError as exc:
+        raise BuildError(str(exc)) from exc
+
     _check_env_files(profile)
     project = Path(profile.project_dir)
     log(f"检查 git 工作区：{project}")
@@ -220,10 +286,16 @@ def build_package(
             raise BuildError(str(exc)) from exc
         emit(f"commit {source.commit}，文件 {len(source.files)} 个")
 
-        requirements_path, requirements_kind, packages = _prepare_requirements(
-            profile, work, emit
-        )
-        requirements_sha = _sha256_file(requirements_path)
+        if mode == "none":
+            requirements_path = None
+            requirements_kind = "none"
+            requirements_sha = ""
+            packages = []
+        else:
+            requirements_path, requirements_kind, packages = _prepare_requirements(
+                profile, work, emit
+            )
+            requirements_sha = _sha256_file(requirements_path)
 
         with SshClient(target, emit) as ssh:
             architecture = ssh.dpkg_architecture()
@@ -252,35 +324,71 @@ def build_package(
                     f"{remote_work}/stage",
                 )
                 remote_stage = f"{remote_work}/stage"
-                ssh.put(requirements_path, f"{remote_work}/requirements.txt")
+                if requirements_path is not None:
+                    ssh.put(requirements_path, f"{remote_work}/requirements.txt")
 
                 python = profile.resolved_python()
-                check = ssh.run(
-                    f"test -x {python}", check=False, log_output=False
-                )
-                if check.exit_code != 0:
-                    raise BuildError(
-                        "目标机解释器不存在或不可执行："
-                        f"{python}；请修改 profile 的 Python 解释器"
+                base_python: str | None = None
+                python_version = ""
+                if mode == "vendor":
+                    check = ssh.run(
+                        f"test -x {shlex.quote(python)}",
+                        check=False,
+                        log_output=False,
                     )
-                python_version = ssh.python_version(python)
-                emit(f"解释器 {python}（Python {python_version}）")
+                    if check.exit_code != 0:
+                        raise BuildError(
+                            "目标机解释器不存在或不可执行："
+                            f"{python}；请修改 profile 的 Python 解释器"
+                        )
+                    python_version = ssh.python_version(python)
+                    emit(f"解释器 {python}（Python {python_version}）")
 
-                vendor = f"{remote_stage}{stage.install_root}/vendor"
-                ssh.mkdir_p(vendor)
-                uv = ssh.ensure_uv(architecture)
-                command = _requirements_install_command(
-                    uv,
-                    python,
-                    vendor,
-                    f"{remote_work}/requirements.txt",
-                )
-                emit("安装依赖到 vendor/ ...")
-                ssh.run(
-                    command,
-                    timeout=1800,
-                    env={"UV_COMPILE_BYTECODE": "0", "UV_NO_PROGRESS": "1"},
-                )
+                    vendor = f"{remote_stage}{stage.install_root}/vendor"
+                    ssh.mkdir_p(vendor)
+                    uv = ssh.ensure_uv(architecture)
+                    command = _requirements_install_command(
+                        uv,
+                        python,
+                        vendor,
+                        f"{remote_work}/requirements.txt",
+                    )
+                    emit("安装依赖到 vendor/ ...")
+                    ssh.run(
+                        command,
+                        timeout=1800,
+                        env={"UV_COMPILE_BYTECODE": "0", "UV_NO_PROGRESS": "1"},
+                    )
+                elif mode == "venv":
+                    if venv_root is None:
+                        raise BuildError("缺少 venv 路径")
+                    base_python = _resolve_base_python(ssh, profile, python)
+                    python_version = ssh.python_version(base_python)
+                    emit(f"解释器 {base_python}（Python {python_version}）")
+
+                    staged_venv = f"{remote_stage}{venv_root}"
+                    uv = ssh.ensure_uv(architecture)
+                    emit(f"创建 venv {venv_root} ...")
+                    ssh.run(
+                        f"{shlex.quote(uv)} venv "
+                        f"--python {shlex.quote(base_python)} "
+                        f"{shlex.quote(staged_venv)}",
+                        timeout=300,
+                        env={"UV_NO_PROGRESS": "1"},
+                    )
+                    emit("安装依赖到 venv ...")
+                    ssh.run(
+                        f"{shlex.quote(uv)} pip install "
+                        f"--python {shlex.quote(staged_venv + '/bin/python')} "
+                        f"-r {shlex.quote(remote_work + '/requirements.txt')} "
+                        "--no-build --link-mode=copy",
+                        timeout=1800,
+                        env={"UV_COMPILE_BYTECODE": "0", "UV_NO_PROGRESS": "1"},
+                    )
+                    emit("修正 venv 内脚本路径 ...")
+                    _rewrite_venv_paths(ssh, staged_venv, remote_stage)
+
+                install_files, install_bytes = _remote_stage_stats(ssh, remote_stage)
 
                 deb_name = f"{profile.package}_{profile.version}_{architecture}.deb"
                 remote_deb = f"{remote_work}/{deb_name}"
@@ -291,13 +399,13 @@ def build_package(
                 )
                 ssh.run(f"dpkg-deb -I {remote_deb}", log_output=True)
                 listing = ssh.run(f"dpkg-deb -c {remote_deb}", log_output=False)
+                markers = ["/__pycache__/", "/.git/", "/._"]
+                if mode != "venv":
+                    markers.append("/.venv/")
                 forbidden = [
                     line
                     for line in listing.stdout.splitlines()
-                    if any(
-                        marker in line
-                        for marker in ("/.venv/", "/__pycache__/", "/.git/", "/._")
-                    )
+                    if any(marker in line for marker in markers)
                 ]
                 if forbidden:
                     raise BuildError(
@@ -333,6 +441,10 @@ def build_package(
                     fingerprint=ssh.host_key_fingerprint,
                     python=python,
                     python_version=python_version,
+                    dependencies_mode=mode,
+                    base_python=base_python,
+                    install_files=install_files,
+                    install_bytes=install_bytes,
                     requirements_kind=requirements_kind,
                     requirements_sha=requirements_sha,
                     packages=packages,

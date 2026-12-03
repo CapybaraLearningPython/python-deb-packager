@@ -147,6 +147,8 @@ def create_app(profiles_dir: Path) -> FastAPI:
             "install_root": "/opt/{package}",
             "python": "{root}/.venv/bin/python",
             "requirements": "auto",
+            "dependencies_mode": "auto",
+            "base_python": None,
             "env_files": [],
             "services": [
                 {
@@ -168,6 +170,8 @@ def create_app(profiles_dir: Path) -> FastAPI:
                 }
             ],
             "cleanup_paths": [],
+            "install_user": None,
+            "writable_paths": [],
             "output_dir": "dist",
         }
         save_profile(path, Profile.model_validate(template))

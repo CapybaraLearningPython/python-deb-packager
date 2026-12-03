@@ -58,6 +58,43 @@ def test_invalid_env_mode() -> None:
         EnvFile(source=".env", target="/opt/app/.env", mode="6444")
 
 
+def test_install_user_and_writable_paths() -> None:
+    profile = _profile(install_user="  radxa ", writable_paths=["{root}/logs"])
+    assert profile.install_user == "radxa"
+    assert _profile(install_user="   ").install_user is None
+
+    with pytest.raises(ValidationError):
+        _profile(install_user="Radxa User")
+    with pytest.raises(ValidationError):
+        _profile(writable_paths=["/opt/sample-app/logs"])
+
+
+def test_dependencies_mode_and_venv_root() -> None:
+    vendor = _profile()
+    assert vendor.resolved_dependencies_mode() == "vendor"
+    assert vendor.resolved_venv_root() == "/opt/sample-app/.venv"
+
+    venv = _profile(
+        dependencies_mode="venv",
+        base_python="/usr/bin/python3",
+        python="{root}/zhuomiandazi/.venv/bin/python",
+    )
+    assert venv.resolved_dependencies_mode() == "venv"
+    assert venv.resolved_venv_root() == "/opt/sample-app/zhuomiandazi/.venv"
+
+    no_service = _profile(services=[])
+    assert no_service.resolved_dependencies_mode() == "venv"
+
+    with pytest.raises(ValidationError):
+        _profile(base_python="python3")
+
+
+def test_venv_root_must_be_inside_install_root() -> None:
+    profile = _profile(dependencies_mode="venv", python="/usr/bin/python3")
+    with pytest.raises(ValueError):
+        profile.resolved_venv_root()
+
+
 def test_duplicate_service_names_rejected() -> None:
     with pytest.raises(ValidationError):
         _profile(
