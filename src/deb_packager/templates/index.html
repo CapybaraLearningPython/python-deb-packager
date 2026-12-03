@@ -6,220 +6,1031 @@
   <title>deb-packager</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #0f1115;
-      --panel: #171a21;
-      --border: #2a2f3a;
-      --text: #e6e8ee;
-      --muted: #9aa3b2;
-      --accent: #4f8cff;
-      --good: #3ccf91;
-      --bad: #ff6b6b;
+      color-scheme: dark;
+      --bg: #0b0d11;
+      --panel: #12151b;
+      --panel-raised: #171b23;
+      --input: #0e1116;
+      --border: #262b35;
+      --border-strong: #333a47;
+      --text: #e8eaf0;
+      --muted: #8b93a3;
+      --muted-2: #667083;
+      --accent: #5b8cff;
+      --accent-strong: #3f6fe8;
+      --good: #38c98a;
+      --warn: #e0a83c;
+      --bad: #f26d6d;
+      --radius: 10px;
     }
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
-      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font: 13px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
-    header {
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .app-header {
+      height: 60px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 18px;
+      padding: 0 24px;
       border-bottom: 1px solid var(--border);
-      background: var(--panel);
+      background: rgba(18, 21, 27, .92);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(12px);
     }
-    header h1 { font-size: 15px; margin: 0; font-weight: 600; }
-    header .hint { color: var(--muted); font-size: 12px; }
-    main {
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+    .brand span { color: var(--muted-2); font-size: 12px; }
+    .header-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(56, 201, 138, .12); }
+
+    .layout {
       display: grid;
-      grid-template-columns: 220px minmax(420px, 1fr) 380px;
-      gap: 12px;
-      padding: 12px;
-      height: calc(100vh - 53px);
+      grid-template-columns: 250px minmax(560px, 1fr) 400px;
+      gap: 16px;
+      padding: 16px 24px 24px;
+      max-width: 1560px;
+      margin: 0 auto;
+      align-items: start;
     }
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      min-width: 0;
+    }
+    .sidebar { position: sticky; top: 76px; }
+    .main-column { min-width: 0; }
+    .log-column { position: sticky; top: 76px; }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+    .section-title:not(:first-child) { margin-top: 22px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--panel-raised);
+      color: var(--text);
+      white-space: nowrap;
+      transition: border-color .15s, background .15s;
+    }
+    .btn:hover { border-color: var(--accent); background: #1b2130; }
+    .btn-primary { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+    .btn-ghost { background: transparent; }
+    .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; border-radius: 7px; }
+    .btn-block { width: 100%; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .field { margin-bottom: 12px; min-width: 0; }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .hint { color: var(--muted-2); font-size: 11px; }
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      height: 34px;
+      padding: 0 10px;
+      color: var(--text);
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    textarea {
+      height: auto;
+      padding: 8px 10px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(91, 140, 255, .12);
+    }
+    input::placeholder, textarea::placeholder { color: #55606f; }
+    select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+    .grid-3 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 88px; gap: 0 10px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; }
+    .toolbar.end { justify-content: flex-end; }
+
+    .profile-list { display: flex; flex-direction: column; gap: 4px; }
+    .profile-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+    }
+    .profile-item:hover { background: var(--panel-raised); color: var(--text); }
+    .profile-item.active { background: rgba(91, 140, 255, .1); border-color: rgba(91, 140, 255, .35); color: var(--accent); }
+    .profile-item .tag { color: var(--muted-2); font-size: 11px; }
+    .empty {
+      padding: 14px 10px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted-2);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel-raised);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    details[open] { border-color: var(--border-strong); }
+    summary {
+      display: flex;
+      align-items: center;
+      height: 40px;
+      padding: 0 12px;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      margin-right: 8px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(-45deg);
+      transition: transform .15s;
+    }
+    details[open] summary::before { transform: rotate(45deg); }
+    .details-body { padding: 4px 12px 12px; border-top: 1px solid var(--border); }
+    .details-body > :first-child { margin-top: 12px; }
+
+    .card {
+      border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
-      overflow: auto;
+      margin-top: 10px;
+      background: var(--panel);
     }
-    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
-    button {
-      font: inherit;
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-head strong { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .checkline { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .checkline input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+    .field-inline { display: flex; align-items: center; gap: 8px; }
+
+    .status {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      min-height: 20px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .status::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--muted-2); }
+    .status.running::before { background: var(--warn); }
+    .status.ok { color: var(--good); }
+    .status.ok::before { background: var(--good); }
+    .status.err { color: var(--bad); }
+    .status.err::before { background: var(--bad); }
+
+    .progress-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .progress-title.running { color: var(--accent); }
+    .progress-title.ok { color: var(--good); }
+    .progress-title.err { color: var(--bad); }
+    .progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .progress-percent { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .progress-bar {
+      height: 6px;
+      margin-top: 10px;
       border: 1px solid var(--border);
-      background: #222733;
-      color: var(--text);
-      border-radius: 6px;
-      padding: 6px 10px;
-      cursor: pointer;
+      border-radius: 999px;
+      background: var(--input);
+      overflow: hidden;
     }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    input {
-      width: 100%;
-      font: inherit;
-      color: var(--text);
-      background: #11141a;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 8px;
-      margin: 2px 0 8px;
+    .progress-bar i {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-strong), var(--accent));
+      transition: width .35s ease;
     }
-    label { color: var(--muted); font-size: 12px; }
-    .list { display: flex; flex-direction: column; gap: 4px; }
-    .list button { text-align: left; width: 100%; }
-    .list button.active { border-color: var(--accent); color: var(--accent); }
-    .row { display: flex; gap: 8px; }
-    .row > * { flex: 1; }
-    textarea {
-      width: 100%;
-      height: calc(100vh - 240px);
-      resize: vertical;
-      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--text);
-      background: #11141a;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px;
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      color: var(--muted-2);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
     }
+    .steps { list-style: none; margin: 14px 0 0; padding: 0; }
+    .step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 10px;
+      padding: 7px 0;
+    }
+    .step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: 9.5px;
+      top: 27px;
+      bottom: -3px;
+      width: 1px;
+      background: var(--border);
+    }
+    .step.done:not(:last-child)::after { background: rgba(56, 201, 138, .22); }
+    .step-icon {
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--panel);
+      color: var(--muted-2);
+      font-size: 10px;
+      line-height: 1;
+      z-index: 1;
+    }
+    .step.done .step-icon { border-color: rgba(56, 201, 138, .45); background: rgba(56, 201, 138, .1); color: var(--good); }
+    .step.running .step-icon { border-color: rgba(91, 140, 255, .55); background: rgba(91, 140, 255, .1); }
+    .step.failed .step-icon { border-color: rgba(242, 109, 109, .55); background: rgba(242, 109, 109, .1); color: var(--bad); }
+    .spinner {
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid rgba(91, 140, 255, .25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .step-main { min-width: 0; padding-top: 1px; }
+    .step-title { display: block; color: var(--muted-2); font-size: 12px; font-weight: 500; }
+    .step.running .step-title { color: var(--text); }
+    .step.done .step-title { color: var(--muted); }
+    .step.failed .step-title { color: var(--bad); }
+    .step-detail {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted-2);
+      font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .step-time { padding-top: 2px; color: var(--muted-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+    .raw-log { margin-top: 16px; margin-bottom: 0; }
+    .summary-meta { margin-left: auto; color: var(--muted-2); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
     pre#log {
       margin: 0;
+      min-height: 150px;
+      max-height: 360px;
+      overflow: auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--input);
+      color: #b8c0cf;
+      font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       white-space: pre-wrap;
       word-break: break-word;
-      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-      min-height: 180px;
-      max-height: 48vh;
-      overflow: auto;
-      background: #11141a;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px;
     }
-    .status { font-size: 12px; color: var(--muted); margin: 8px 0; }
-    .status.ok { color: var(--good); }
-    .status.err { color: var(--bad); }
-    .links a { color: var(--accent); margin-right: 12px; }
-    .muted { color: var(--muted); }
-    .spacer { height: 8px; }
+    pre#log .placeholder { color: var(--muted-2); }
+
+    .build-result {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border: 1px solid rgba(56, 201, 138, .3);
+      border-radius: 9px;
+      background: rgba(56, 201, 138, .05);
+    }
+    .result-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--good); }
+    .build-result dl {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 12px;
+      margin: 10px 0 0;
+      font-size: 12px;
+    }
+    .build-result dt { color: var(--muted-2); }
+    .build-result dd { margin: 0; color: var(--text); word-break: break-all; }
+    .build-result dd.mono { font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--panel-raised);
+    }
+    .links a:hover { border-color: var(--accent); }
+    .hidden { display: none; }
+
+    @media (max-width: 1320px) {
+      .layout { grid-template-columns: 220px minmax(0, 1fr) 330px; gap: 12px; padding: 12px 16px 20px; }
+    }
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 230px minmax(0, 1fr); }
+      .log-column { grid-column: 1 / -1; position: static; }
+      pre#log { max-height: 360px; }
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; padding: 12px; }
+      .sidebar, .log-column { position: static; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .app-header { padding: 0 14px; }
+    }
   </style>
 </head>
 <body>
-<header>
-  <h1>deb-packager</h1>
-  <span class="hint">只构建，不安装；密码不会保存</span>
+<header class="app-header">
+  <div class="brand">
+    <h1>deb-packager</h1>
+    <span>OTA 构建工具</span>
+  </div>
+  <div class="header-meta">
+    <span class="dot"></span>
+    <span>仅构建，不安装；密码不会保存</span>
+  </div>
 </header>
-<main>
-  <section class="panel">
-    <h2>Profiles</h2>
-    <div class="row">
-      <button onclick="newProfile()">新建</button>
-      <button onclick="loadProfiles()">刷新</button>
+
+<main class="layout">
+  <aside class="panel sidebar">
+    <h2 class="section-title">Profiles</h2>
+    <div class="toolbar" style="margin-bottom:10px">
+      <button class="btn btn-sm" onclick="newProfile()">新建</button>
+      <button class="btn btn-sm btn-ghost" onclick="loadProfiles()">刷新</button>
     </div>
-    <div class="spacer"></div>
-    <div id="profile-list" class="list"></div>
-    <div class="spacer"></div>
-    <h2>目标机</h2>
-    <label>Host</label>
-    <input id="host" placeholder="192.168.10.72">
-    <label>User</label>
-    <input id="user" placeholder="ubuntu">
-    <label>Password</label>
-    <input id="password" type="password" autocomplete="off">
-    <label>Port</label>
-    <input id="port" type="number" value="22">
-    <label><input id="force" type="checkbox" style="width:auto"> 覆盖已有产物</label>
-    <div class="spacer"></div>
-    <button id="build-btn" class="primary" onclick="startBuild()">构建</button>
-    <div id="build-status" class="status"></div>
+    <div id="profile-list" class="profile-list"></div>
+
+    <div class="divider"></div>
+
+    <h2 class="section-title">目标机</h2>
+    <div class="field"><label for="host">主机</label><input id="host" placeholder="192.168.10.72" autocomplete="off"></div>
+    <div class="field"><label for="user">用户名</label><input id="user" placeholder="ubuntu" autocomplete="off"></div>
+    <div class="field"><label for="password">密码</label><input id="password" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="port">端口</label><input id="port" type="number" value="22"></div>
+    <label class="checkline" style="margin-bottom:12px"><input id="force" type="checkbox"> 覆盖已有产物</label>
+    <button id="build-btn" class="btn btn-primary btn-block" onclick="startBuild()">开始构建</button>
+    <div class="hint" style="margin-top:8px">构建使用当前表单内容，无需先保存。</div>
+    <div id="build-status" class="status" role="status"></div>
+  </aside>
+
+  <section class="panel main-column">
+    <div class="toolbar" style="justify-content:space-between;margin-bottom:12px">
+      <h2 class="section-title" style="margin:0">Profile 配置</h2>
+      <div class="toolbar">
+        <button class="btn btn-sm" onclick="validateProfile()">校验</button>
+        <button class="btn btn-sm btn-primary" onclick="saveProfile()">保存</button>
+      </div>
+    </div>
+
+    <details open>
+      <summary>包信息</summary>
+      <div class="details-body">
+        <div class="grid-2">
+          <div class="field"><label for="p-package">包名</label><input id="p-package" placeholder="sample-app"></div>
+          <div class="field"><label for="p-version">版本</label><input id="p-version" placeholder="0.1.0"></div>
+          <div class="field"><label for="p-maintainer">维护者</label><input id="p-maintainer" placeholder="you@example.com"></div>
+          <div class="field"><label for="p-display">显示名</label><input id="p-display" placeholder="Sample App"></div>
+        </div>
+        <div class="field"><label for="p-description">描述</label><textarea id="p-description" rows="2" placeholder="包的用途说明"></textarea></div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="p-architecture">架构</label>
+            <select id="p-architecture">
+              <option value="auto">自动（读取目标机）</option>
+              <option value="arm64">arm64</option>
+              <option value="amd64">amd64</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-depends">依赖的 deb 包</label>
+            <textarea id="p-depends" rows="2" placeholder="每行一个，例如 alsa-utils"></textarea>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>代码来源</summary>
+      <div class="details-body">
+        <div class="field"><label for="p-project">项目目录</label><input id="p-project" placeholder="/path/to/project"></div>
+        <div class="grid-2">
+          <div class="field">
+            <div class="label-row"><label for="p-include">包含</label><span class="hint">留空表示全部已跟踪文件</span></div>
+            <textarea id="p-include" rows="3" placeholder="每行一个 glob，例如 app/**"></textarea>
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="p-exclude">排除</label><span class="hint">每行一个 glob</span></div>
+            <textarea id="p-exclude" rows="3" placeholder="tests/**"></textarea>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>安装与运行时</summary>
+      <div class="details-body">
+        <div class="grid-2">
+          <div class="field"><label for="p-root">安装目录</label><input id="p-root" placeholder="/opt/{package}"></div>
+          <div class="field"><label for="p-python">Python 解释器</label><input id="p-python" placeholder="{root}/.venv/bin/python"></div>
+          <div class="field">
+            <label for="p-requirements">依赖来源</label>
+            <select id="p-requirements">
+              <option value="auto">自动（优先 uv.lock）</option>
+              <option value="uv.lock">uv.lock</option>
+              <option value="requirements.txt">requirements.txt</option>
+            </select>
+          </div>
+          <div class="field"><label for="p-output">产物目录</label><input id="p-output" placeholder="dist"></div>
+        </div>
+        <label class="checkline"><input id="p-keep-remote" type="checkbox"> 保留目标机临时目录（用于排查）</label>
+      </div>
+    </details>
+
+    <details open>
+      <summary>外部文件（.env 等）</summary>
+      <div class="details-body">
+        <div id="env-files"></div>
+        <button class="btn btn-sm" onclick="addEnvFile()">添加文件</button>
+      </div>
+    </details>
+
+    <details open>
+      <summary>systemd 服务</summary>
+      <div class="details-body">
+        <div id="services"></div>
+        <button class="btn btn-sm" onclick="addService()">添加服务</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>安装时清理的旧文件</summary>
+      <div class="details-body">
+        <div class="field">
+          <div class="label-row"><label for="p-cleanup">路径</label><span class="hint">每行一个，删除旧 unit 或 drop-in</span></div>
+          <textarea id="p-cleanup" rows="3" placeholder="/etc/systemd/system/sample-app.service"></textarea>
+        </div>
+      </div>
+    </details>
   </section>
 
-  <section class="panel">
-    <h2>Profile JSON</h2>
-    <div class="row">
-      <button onclick="saveProfile()">保存</button>
-      <button onclick="validateProfile()">校验</button>
+  <aside class="panel log-column">
+    <h2 class="section-title">构建进度</h2>
+    <div class="progress-head">
+      <strong id="progress-title" class="progress-title">等待构建</strong>
+      <span id="progress-percent" class="progress-percent">0%</span>
     </div>
-    <div class="spacer"></div>
-    <textarea id="profile-json" spellcheck="false"></textarea>
-  </section>
-
-  <section class="panel">
-    <h2>日志</h2>
-    <pre id="log"></pre>
+    <div class="progress-bar"><i id="progress-fill"></i></div>
+    <div class="progress-meta">
+      <span id="progress-step">共 11 个步骤</span>
+      <span id="progress-clock">0s</span>
+    </div>
+    <ol id="step-list" class="steps"></ol>
     <div id="artifacts" class="links"></div>
-  </section>
+    <div id="build-result"></div>
+    <details class="raw-log" id="raw-log">
+      <summary>原始输出<span id="log-count" class="summary-meta">0 行</span></summary>
+      <div class="details-body">
+        <pre id="log"><span class="placeholder">构建日志将在这里显示</span></pre>
+      </div>
+    </details>
+  </aside>
 </main>
+
 <script>
 let current = null;
 let pollTimer = null;
 
-async function api(path, options = {}) {
-  const response = await fetch(path, {
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+
+function api(path, options = {}) {
+  return fetch(path, {
     headers: { "Content-Type": "application/json" },
     ...options,
+  }).then(async response => {
+    const text = await response.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+    if (!response.ok) {
+      const detail = body && body.detail ? JSON.stringify(body.detail) : text;
+      throw new Error(detail || response.statusText);
+    }
+    return body;
   });
-  const text = await response.text();
-  let body = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) {
-    const detail = body && body.detail ? JSON.stringify(body.detail) : text;
-    throw new Error(detail || response.statusText);
-  }
-  return body;
 }
 
 function setStatus(text, kind = "") {
-  const node = document.getElementById("build-status");
+  const node = $("build-status");
   node.textContent = text;
   node.className = "status" + (kind ? " " + kind : "");
 }
 
-function setLog(lines) {
-  const node = document.getElementById("log");
-  node.textContent = lines.join("\n");
-  node.scrollTop = node.scrollHeight;
+function setLog(logs) {
+  const node = $("log");
+  const list = logs || [];
+  $("log-count").textContent = list.length + " 行";
+  if (!list.length) {
+    node.innerHTML = '<span class="placeholder">构建日志将在这里显示</span>';
+    return;
+  }
+  const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 40;
+  node.textContent = list.join("\n");
+  if (nearBottom || !$("raw-log").open) node.scrollTop = node.scrollHeight;
+}
+
+const BUILD_STEPS = [
+  { title: "检查项目", weight: 1, match: /^检查 git 工作区/ },
+  { title: "导出源码", weight: 1, match: /^commit [0-9a-f]{6,}/i },
+  { title: "准备依赖清单", weight: 1, match: /^从 uv\.lock 导出/ },
+  { title: "连接目标机", weight: 1, match: /^连接 / },
+  { title: "生成安装树", weight: 1, match: /^目标架构 / },
+  { title: "上传文件", weight: 1, match: /^上传 / },
+  { title: "校验解释器", weight: 1, match: /^解释器 / },
+  { title: "安装依赖", weight: 4, match: /^安装依赖/ },
+  { title: "构建 deb", weight: 2, match: /^打包 / },
+  { title: "下载产物", weight: 1, match: /^下载 .+ -> / },
+  { title: "完成", weight: 1, match: /^产物：/ },
+];
+
+const progress = {
+  steps: [],
+  active: -1,
+  seen: 0,
+  state: "idle",
+  startedAt: 0,
+  finishedAt: 0,
+};
+
+const PROGRESS_TITLES = { idle: "等待构建", running: "构建中", ok: "构建成功", err: "构建失败" };
+
+function prepareSteps() {
+  progress.steps = BUILD_STEPS.map(step => ({ ...step, state: "pending", detail: "", startedAt: 0, endedAt: 0 }));
+  progress.active = -1;
+  progress.seen = 0;
+  return progress.steps;
+}
+
+function elapsedText(seconds) {
+  seconds = Math.max(0, seconds);
+  if (seconds < 60) return seconds.toFixed(seconds < 10 ? 1 : 0) + "s";
+  return Math.floor(seconds / 60) + "m " + String(Math.floor(seconds % 60)).padStart(2, "0") + "s";
+}
+
+function trimDetail(text) {
+  const flat = String(text || "").replace(/\s+/g, " ").trim();
+  return flat.length > 160 ? flat.slice(0, 157) + "…" : flat;
+}
+
+let clockTimer = null;
+function setClock(running) {
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  if (running) clockTimer = setInterval(tickClock, 250);
+}
+
+function tickClock() {
+  if (!progress.startedAt) { $("progress-clock").textContent = "0s"; return; }
+  const end = progress.state === "ok" || progress.state === "err" ? progress.finishedAt : Date.now();
+  $("progress-clock").textContent = elapsedText((end - progress.startedAt) / 1000);
+  const live = document.querySelector('[data-live="step"]');
+  const step = progress.steps[progress.active];
+  if (live && step && step.startedAt) {
+    live.textContent = elapsedText((Date.now() - step.startedAt) / 1000);
+  }
+}
+
+function renderProgress() {
+  const steps = progress.steps;
+  const total = steps.reduce((sum, step) => sum + step.weight, 0);
+  let score = 0;
+  for (const step of steps) {
+    if (step.state === "done") score += step.weight;
+    else if (step.state === "running") score += step.weight * 0.45;
+    else if (step.state === "failed") score += step.weight;
+  }
+  const percent = total ? Math.min(100, Math.round(score / total * 100)) : 0;
+
+  const title = $("progress-title");
+  title.textContent = PROGRESS_TITLES[progress.state] || PROGRESS_TITLES.idle;
+  title.className = "progress-title " + progress.state;
+  $("progress-percent").textContent = percent + "%";
+  $("progress-fill").style.width = percent + "%";
+
+  const done = steps.filter(step => step.state === "done").length;
+  const active = steps[progress.active];
+  $("progress-step").textContent = progress.state === "running" && active
+    ? `第 ${progress.active + 1}/${steps.length} 步 · ${active.title}`
+    : `完成 ${done}/${steps.length} 步`;
+
+  $("step-list").innerHTML = steps.map(step => {
+    const icon = step.state === "running"
+      ? '<span class="spinner"></span>'
+      : step.state === "done" ? "✓"
+      : step.state === "failed" ? "✕" : "";
+    const detail = (step.state === "running" || step.state === "failed") && step.detail
+      ? `<span class="step-detail">${esc(step.detail)}</span>` : "";
+    const timing = step.state === "running"
+      ? '<span class="step-time" data-live="step">0s</span>'
+      : step.startedAt && step.endedAt
+        ? `<span class="step-time">${elapsedText((step.endedAt - step.startedAt) / 1000)}</span>` : "";
+    return `<li class="step ${step.state}">`
+      + `<span class="step-icon">${icon}</span>`
+      + `<span class="step-main"><span class="step-title">${esc(step.title)}</span>${detail}</span>`
+      + timing + "</li>";
+  }).join("");
+
+  tickClock();
+}
+
+function completeThrough(index) {
+  const now = Date.now();
+  for (let i = 0; i <= index && i < progress.steps.length; i++) {
+    const step = progress.steps[i];
+    if (step.state === "done") continue;
+    step.state = "done";
+    step.endedAt = now;
+  }
+}
+
+function consumeLine(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return;
+
+  let matched = -1;
+  for (let i = Math.max(progress.active + 1, 0); i < progress.steps.length; i++) {
+    if (progress.steps[i].match.test(text)) { matched = i; break; }
+  }
+  if (matched >= 0) {
+    completeThrough(matched - 1);
+    const step = progress.steps[matched];
+    step.state = "running";
+    step.startedAt = Date.now();
+    step.endedAt = 0;
+    step.detail = trimDetail(text);
+    progress.active = matched;
+    renderProgress();
+    return;
+  }
+
+  const active = progress.steps[progress.active];
+  if (!active || active.state !== "running") return;
+  active.detail = trimDetail(text);
+  const node = document.querySelector("#step-list .step.running .step-detail");
+  if (node) node.textContent = active.detail;
+  else renderProgress();
+}
+
+function consumeLogs(logs) {
+  for (let i = progress.seen; i < logs.length; i++) consumeLine(logs[i]);
+  progress.seen = logs.length;
+}
+
+function initProgress() {
+  prepareSteps();
+  progress.state = "idle";
+  progress.startedAt = 0;
+  progress.finishedAt = 0;
+  renderProgress();
+}
+
+function startProgress() {
+  prepareSteps();
+  progress.state = "running";
+  progress.startedAt = Date.now();
+  progress.finishedAt = 0;
+  setClock(true);
+  renderProgress();
+}
+
+function finishProgress(ok) {
+  const now = Date.now();
+  if (ok) {
+    for (const step of progress.steps) {
+      if (step.state === "done") continue;
+      step.state = "done";
+      step.endedAt = now;
+    }
+    progress.active = progress.steps.length - 1;
+  } else {
+    const active = progress.steps[progress.active];
+    if (active) {
+      active.state = "failed";
+      active.endedAt = now;
+    }
+  }
+  progress.state = ok ? "ok" : "err";
+  progress.finishedAt = now;
+  setClock(false);
+  renderProgress();
+}
+
+function formatSize(bytes) {
+  if (!bytes) return "—";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
+  return (bytes / 1024 / 1024).toFixed(2) + " MiB";
+}
+
+function renderResult(result, jobId) {
+  const base = "/api/jobs/" + jobId + "/download/";
+  $("artifacts").innerHTML =
+    `<a href="${base}deb">下载 deb</a>` +
+    `<a href="${base}manifest">manifest.json</a>` +
+    `<a href="${base}sha256">sha256 校验文件</a>`;
+  $("build-result").innerHTML = `
+    <div class="build-result">
+      <div class="result-head"><span class="dot"></span>${esc(result.package)} ${esc(result.version)}</div>
+      <dl>
+        <dt>架构</dt><dd>${esc(result.architecture)}</dd>
+        <dt>大小</dt><dd>${formatSize(result.size)}</dd>
+        <dt>sha256</dt><dd class="mono">${esc(result.sha256)}</dd>
+      </dl>
+    </div>`;
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[ch]));
+}
+
+function envRow(item = {}) {
+  const wrap = document.createElement("div");
+  wrap.className = "card";
+  wrap.innerHTML = `
+    <div class="card-head"><strong>外部文件</strong><button class="btn btn-sm btn-ghost" onclick="this.closest('.card').remove()">删除</button></div>
+    <div class="grid-3">
+      <div class="field"><label>源文件</label><input data-env="source" value="${esc(item.source || "")}" placeholder=".env"></div>
+      <div class="field"><label>包内路径</label><input data-env="target" value="${esc(item.target || "{root}/.env")}"></div>
+      <div class="field"><label>权限</label><input data-env="mode" value="${esc(item.mode || "0644")}"></div>
+    </div>`;
+  $("env-files").appendChild(wrap);
+}
+
+function addEnvFile() { envRow(); }
+
+function csv(values) { return (values || []).join(", "); }
+function csvSplit(text) {
+  return text.split(",").map(s => s.trim()).filter(Boolean);
+}
+function envText(values) {
+  return Object.entries(values || {}).map(([k, v]) => `${k}=${v}`).join("\n");
+}
+function envParse(text) {
+  const result = {};
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const index = trimmed.indexOf("=");
+    if (index > 0) result[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
+  }
+  return result;
+}
+
+function serviceCard(item = {}) {
+  const service = {
+    name: item.name || "app",
+    exec: item.exec || ["-m", "app"],
+    description: item.description || "",
+    user: item.user || "root",
+    group: item.group || "",
+    supplementary_groups: item.supplementary_groups || [],
+    environment: item.environment || {},
+    working_directory: item.working_directory || "{root}",
+    after: item.after || ["network-online.target"],
+    wants: item.wants || ["network-online.target"],
+    restart: item.restart || "on-failure",
+    restart_sec: item.restart_sec ?? 10,
+    timeout_stop_sec: item.timeout_stop_sec ?? 20,
+    memory_max: item.memory_max || "",
+    runtime_directory: item.runtime_directory || "",
+    runtime_directory_mode: item.runtime_directory_mode || "0770",
+    runtime_directory_preserve: item.runtime_directory_preserve ?? true,
+    unit_path: item.unit_path || "/lib/systemd/system/{name}.service",
+  };
+  const wrap = document.createElement("div");
+  wrap.className = "card service-card";
+  wrap.innerHTML = `
+    <div class="card-head"><strong>systemd 服务</strong><button class="btn btn-sm btn-ghost" onclick="this.closest('.card').remove()">删除</button></div>
+    <div class="grid-2">
+      <div class="field"><label>名称</label><input data-s="name" value="${esc(service.name)}" placeholder="rayx"></div>
+      <div class="field"><label>User</label><input data-s="user" value="${esc(service.user)}" placeholder="radxa"></div>
+      <div class="field"><label>Group</label><input data-s="group" value="${esc(service.group)}" placeholder="radxa"></div>
+      <div class="field"><label>附加组</label><input data-s="supplementary_groups" value="${esc(csv(service.supplementary_groups))}" placeholder="robot, audio"></div>
+      <div class="field"><label>启动参数</label><textarea data-s="exec" rows="3" placeholder="每行一个参数">${esc(service.exec.join("\n"))}</textarea></div>
+      <div class="field"><label>工作目录</label><input data-s="working_directory" value="${esc(service.working_directory)}"></div>
+      <div class="field"><label>环境变量</label><textarea data-s="environment" rows="3" placeholder="KEY=VALUE，每行一个">${esc(envText(service.environment))}</textarea></div>
+      <div class="field"><label>After</label><input data-s="after" value="${esc(csv(service.after))}"></div>
+      <div class="field"><label>Wants</label><input data-s="wants" value="${esc(csv(service.wants))}"></div>
+      <div class="field"><label>Restart</label>
+        <select data-s="restart">
+          ${["no", "on-success", "on-failure", "on-abnormal", "on-abort", "on-watchdog", "always"]
+            .map(v => `<option value="${v}" ${v === service.restart ? "selected" : ""}>${v}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field"><label>RestartSec</label><input data-s="restart_sec" type="number" value="${service.restart_sec}"></div>
+      <div class="field"><label>TimeoutStopSec</label><input data-s="timeout_stop_sec" type="number" value="${service.timeout_stop_sec}"></div>
+      <div class="field"><label>MemoryMax</label><input data-s="memory_max" value="${esc(service.memory_max)}" placeholder="512M"></div>
+      <div class="field"><label>RuntimeDirectory</label><input data-s="runtime_directory" value="${esc(service.runtime_directory)}" placeholder="robot"></div>
+      <div class="field"><label>RuntimeDirectoryMode</label><input data-s="runtime_directory_mode" value="${esc(service.runtime_directory_mode)}"></div>
+      <div class="field"><label>Unit 路径</label><input data-s="unit_path" value="${esc(service.unit_path)}"></div>
+      <div class="field"><label>描述</label><input data-s="description" value="${esc(service.description)}"></div>
+    </div>
+    <label class="checkline"><input data-s="runtime_directory_preserve" type="checkbox" ${service.runtime_directory_preserve ? "checked" : ""}> RuntimeDirectoryPreserve</label>`;
+  $("services").appendChild(wrap);
+}
+
+function addService() { serviceCard(); }
+
+function formToProfile() {
+  const envFiles = [...document.querySelectorAll("#env-files .card")].map(card => ({
+    source: card.querySelector('[data-env="source"]').value.trim(),
+    target: card.querySelector('[data-env="target"]').value.trim(),
+    mode: card.querySelector('[data-env="mode"]').value.trim() || "0644",
+  })).filter(item => item.source && item.target);
+
+  const services = [...document.querySelectorAll(".service-card")].map(card => {
+    const get = name => card.querySelector(`[data-s="${name}"]`);
+    const group = get("group").value.trim();
+    const memory = get("memory_max").value.trim();
+    const runtime = get("runtime_directory").value.trim();
+    return {
+      name: get("name").value.trim(),
+      exec: get("exec").value.split("\n").map(s => s.trim()).filter(Boolean),
+      description: get("description").value.trim(),
+      user: get("user").value.trim() || "root",
+      group: group || null,
+      supplementary_groups: csvSplit(get("supplementary_groups").value),
+      environment: envParse(get("environment").value),
+      working_directory: get("working_directory").value.trim() || "{root}",
+      after: csvSplit(get("after").value),
+      wants: csvSplit(get("wants").value),
+      restart: get("restart").value,
+      restart_sec: Number(get("restart_sec").value || 10),
+      timeout_stop_sec: Number(get("timeout_stop_sec").value || 20),
+      memory_max: memory || null,
+      runtime_directory: runtime || null,
+      runtime_directory_mode: get("runtime_directory_mode").value.trim() || "0770",
+      runtime_directory_preserve: get("runtime_directory_preserve").checked,
+      unit_path: get("unit_path").value.trim() || "/lib/systemd/system/{name}.service",
+    };
+  }).filter(service => service.name && service.exec.length);
+
+  return {
+    schema_version: 1,
+    package: val("p-package"),
+    version: val("p-version"),
+    maintainer: val("p-maintainer"),
+    display_name: val("p-display"),
+    description: $("p-description").value.trim(),
+    architecture: $("p-architecture").value,
+    depends: lines("p-depends"),
+    project_dir: val("p-project"),
+    include: lines("p-include"),
+    exclude: lines("p-exclude"),
+    install_root: val("p-root") || "/opt/{package}",
+    python: val("p-python") || "{root}/.venv/bin/python",
+    requirements: $("p-requirements").value,
+    env_files: envFiles,
+    services,
+    cleanup_paths: lines("p-cleanup"),
+    output_dir: val("p-output") || "dist",
+    keep_remote: $("p-keep-remote").checked,
+  };
+}
+
+function fillForm(profile) {
+  $("p-package").value = profile.package || "";
+  $("p-version").value = profile.version || "";
+  $("p-maintainer").value = profile.maintainer || "";
+  $("p-display").value = profile.display_name || "";
+  $("p-description").value = profile.description || "";
+  $("p-architecture").value = profile.architecture || "auto";
+  $("p-depends").value = (profile.depends || []).join("\n");
+  $("p-project").value = profile.project_dir || "";
+  $("p-include").value = (profile.include || []).join("\n");
+  $("p-exclude").value = (profile.exclude || []).join("\n");
+  $("p-root").value = profile.install_root || "/opt/{package}";
+  $("p-python").value = profile.python || "{root}/.venv/bin/python";
+  $("p-requirements").value = profile.requirements || "auto";
+  $("p-output").value = profile.output_dir || "dist";
+  $("p-keep-remote").checked = !!profile.keep_remote;
+  $("p-cleanup").value = (profile.cleanup_paths || []).join("\n");
+
+  $("env-files").innerHTML = "";
+  for (const item of profile.env_files || []) envRow(item);
+
+  $("services").innerHTML = "";
+  for (const item of profile.services || []) serviceCard(item);
 }
 
 async function loadProfiles() {
-  const list = document.getElementById("profile-list");
+  const list = $("profile-list");
   list.innerHTML = "";
   const profiles = await api("/api/profiles");
+  if (!profiles.length) {
+    list.innerHTML = '<div class="empty">尚未创建 profile</div>';
+    return;
+  }
   for (const item of profiles) {
     const button = document.createElement("button");
-    button.textContent = item.name + (item.valid === false ? " (invalid)" : "");
+    button.className = "profile-item";
+    button.innerHTML = `<span>${esc(item.name)}</span><span class="tag">${item.valid === false ? "无效" : ""}</span>`;
     button.onclick = () => openProfile(item.name, button);
     list.appendChild(button);
   }
-  if (!current && profiles.length) {
-    openProfile(profiles[0].name, list.firstChild);
-  }
+  if (!current) openProfile(profiles[0].name, list.firstChild);
 }
 
 async function openProfile(name, button) {
   current = name;
-  for (const child of document.querySelectorAll("#profile-list button")) {
-    child.classList.remove("active");
-  }
+  for (const child of document.querySelectorAll("#profile-list .profile-item")) child.classList.remove("active");
   if (button) button.classList.add("active");
-  const data = await api("/api/profiles/" + encodeURIComponent(name));
-  document.getElementById("profile-json").value = JSON.stringify(data, null, 2);
-  setStatus("已加载 " + name);
+  try {
+    const data = await api("/api/profiles/" + encodeURIComponent(name));
+    fillForm(data);
+    setStatus("已加载 profile：" + name);
+  } catch (error) {
+    setStatus("加载失败：" + error.message, "err");
+  }
 }
 
 async function saveProfile() {
-  if (!current) return setStatus("先选一个 profile", "err");
+  if (!current) return setStatus("请先选择一个 profile", "err");
   try {
-    const payload = JSON.parse(document.getElementById("profile-json").value);
     await api("/api/profiles/" + encodeURIComponent(current), {
       method: "PUT",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(formToProfile()),
     });
-    setStatus("已保存 " + current, "ok");
+    setStatus("配置已保存", "ok");
     await loadProfiles();
   } catch (error) {
     setStatus("保存失败：" + error.message, "err");
@@ -228,23 +1039,19 @@ async function saveProfile() {
 
 async function validateProfile() {
   try {
-    const payload = JSON.parse(document.getElementById("profile-json").value);
     const result = await api("/api/validate", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(formToProfile()),
     });
-    if (!result.ok) {
-      setStatus("校验失败：" + JSON.stringify(result.errors), "err");
-    } else {
-      setStatus("校验通过：" + result.package + " " + result.version, "ok");
-    }
+    if (!result.ok) setStatus("校验未通过：" + JSON.stringify(result.errors), "err");
+    else setStatus("校验通过：" + result.package + " " + result.version, "ok");
   } catch (error) {
     setStatus("校验失败：" + error.message, "err");
   }
 }
 
 async function newProfile() {
-  const name = prompt("profile 名称（文件名）");
+  const name = prompt("请输入 profile 名称（将作为文件名）");
   if (!name) return;
   try {
     await api("/api/profiles", { method: "POST", body: JSON.stringify({ name }) });
@@ -256,34 +1063,46 @@ async function newProfile() {
 }
 
 async function startBuild() {
-  if (!current) return setStatus("先选一个 profile", "err");
-  const host = document.getElementById("host").value.trim();
-  const user = document.getElementById("user").value.trim();
-  const password = document.getElementById("password").value;
-  if (!host || !user || !password) return setStatus("host/user/password 都要填", "err");
+  if (!current) return setStatus("请先选择一个 profile", "err");
+  const host = $("host").value.trim();
+  const user = $("user").value.trim();
+  const password = $("password").value;
+  if (!host || !user || !password) return setStatus("请填写主机、用户名和密码", "err");
 
-  const button = document.getElementById("build-btn");
+  const button = $("build-btn");
   button.disabled = true;
-  setStatus("构建中...");
-  document.getElementById("artifacts").innerHTML = "";
+  button.textContent = "构建中…";
+  setStatus("正在构建，请稍候", "running");
+  $("artifacts").innerHTML = "";
+  $("build-result").innerHTML = "";
+  $("raw-log").open = false;
   setLog([]);
+  startProgress();
   try {
     const created = await api("/api/build", {
       method: "POST",
       body: JSON.stringify({
         profile: current,
-        host,
-        user,
-        password,
-        port: Number(document.getElementById("port").value || 22),
-        force: document.getElementById("force").checked,
+        profile_data: formToProfile(),
+        host, user, password,
+        port: Number($("port").value || 22),
+        force: $("force").checked,
       }),
     });
     pollJob(created.job, button);
   } catch (error) {
     button.disabled = false;
-    setStatus("启动失败：" + error.message, "err");
+    button.textContent = "开始构建";
+    finishProgress(false);
+    setStatus("构建启动失败：" + error.message, "err");
   }
+}
+
+function endBuild(button) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+  button.disabled = false;
+  button.textContent = "开始构建";
 }
 
 function pollJob(jobId, button) {
@@ -291,31 +1110,32 @@ function pollJob(jobId, button) {
   pollTimer = setInterval(async () => {
     try {
       const job = await api("/api/jobs/" + jobId);
-      setLog(job.logs || []);
-      setStatus(job.status === "running" ? "构建中..." : job.status);
-      if (job.status === "running") return;
-      clearInterval(pollTimer);
-      pollTimer = null;
-      button.disabled = false;
+      const logs = job.logs || [];
+      consumeLogs(logs);
+      setLog(logs);
+      if (job.status === "running") {
+        setStatus("正在构建，请稍候", "running");
+        return;
+      }
+      endBuild(button);
       if (job.status === "succeeded" && job.result) {
+        finishProgress(true);
         setStatus("构建成功：" + job.result.deb, "ok");
-        const base = "/api/jobs/" + jobId + "/download/";
-        document.getElementById("artifacts").innerHTML =
-          `<a href="${base}deb">下载 deb</a>` +
-          `<a href="${base}manifest">manifest.json</a>` +
-          `<a href="${base}sha256">.sha256</a>`;
+        renderResult(job.result, jobId);
       } else {
-        setStatus("构建失败：" + (job.error || "unknown"), "err");
+        finishProgress(false);
+        $("raw-log").open = true;
+        setStatus("构建失败：" + (job.error || "未知错误"), "err");
       }
     } catch (error) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-      button.disabled = false;
-      setStatus("查询状态失败：" + error.message, "err");
+      endBuild(button);
+      finishProgress(false);
+      setStatus("获取任务状态失败：" + error.message, "err");
     }
   }, 700);
 }
 
+initProgress();
 loadProfiles().catch(error => setStatus("加载 profile 失败：" + error.message, "err"));
 </script>
 </body>

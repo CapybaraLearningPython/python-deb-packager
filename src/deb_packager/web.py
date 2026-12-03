@@ -35,6 +35,7 @@ class BuildRequest(BaseModel):
     password: str
     port: int = 22
     force: bool = False
+    profile_data: dict[str, Any] | None = None
 
 
 class NewProfileRequest(BaseModel):
@@ -52,6 +53,24 @@ class _Job:
     result: dict[str, Any] | None = None
     paths: dict[str, Path] = field(default_factory=dict)
     error: str | None = None
+
+
+def _validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
+    """把 pydantic 的 ctx 里不可序列化的异常转成字符串。"""
+    result: list[dict[str, Any]] = []
+    for item in exc.errors(include_url=False):
+        ctx = item.get("ctx")
+        if ctx:
+            ctx = {key: str(value) for key, value in ctx.items()}
+        result.append(
+            {
+                "loc": list(item.get("loc", ())),
+                "msg": item.get("msg"),
+                "type": item.get("type"),
+                **({"ctx": ctx} if ctx else {}),
+            }
+        )
+    return result
 
 
 class _ProfileStore:
@@ -77,7 +96,7 @@ class _ProfileStore:
         try:
             profile = Profile.model_validate(payload)
         except ValidationError as exc:
-            raise HTTPException(status_code=400, detail=exc.errors()) from exc
+            raise HTTPException(status_code=400, detail=_validation_errors(exc)) from exc
         save_profile(self.path(name), profile)
         return profile
 
@@ -159,7 +178,7 @@ def create_app(profiles_dir: Path) -> FastAPI:
         try:
             profile = Profile.model_validate(payload)
         except ValidationError as exc:
-            return {"ok": False, "errors": exc.errors()}
+            return {"ok": False, "errors": _validation_errors(exc)}
         return {
             "ok": True,
             "package": profile.package,
@@ -170,10 +189,18 @@ def create_app(profiles_dir: Path) -> FastAPI:
 
     @app.post("/api/build")
     def api_build(request: BuildRequest) -> dict[str, Any]:
-        try:
-            profile = load_profile(store.path(request.profile))
-        except ProfileError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if request.profile_data is not None:
+            try:
+                profile = Profile.model_validate(request.profile_data)
+            except ValidationError as exc:
+                raise HTTPException(
+                    status_code=400, detail=_validation_errors(exc)
+                ) from exc
+        else:
+            try:
+                profile = load_profile(store.path(request.profile))
+            except ProfileError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         job = _Job(
             id=uuid.uuid4().hex,

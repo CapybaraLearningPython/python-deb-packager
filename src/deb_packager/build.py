@@ -260,7 +260,8 @@ def build_package(
                 )
                 if check.exit_code != 0:
                     raise BuildError(
-                        f"目标机解释器不存在或不可执行：{python}（用 profile.python 覆盖）"
+                        "目标机解释器不存在或不可执行："
+                        f"{python}；请修改 profile 的 Python 解释器"
                     )
                 python_version = ssh.python_version(python)
                 emit(f"解释器 {python}（Python {python_version}）")
