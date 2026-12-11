@@ -52,6 +52,13 @@ def test_dirty_repo_rejected(tmp_path: Path) -> None:
         export_tree(repo, tmp_path / "out")
 
 
+def test_dirty_subdirectory_rejected(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "app" / "main.py").write_text("changed\n", encoding="utf-8")
+    with pytest.raises(GitError, match="工作区不干净"):
+        export_tree(repo / "app", tmp_path / "out")
+
+
 def test_subdirectory_uses_prefix(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     sub = repo / "app"

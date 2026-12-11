@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ValidationError
 
 from deb_packager.build import BuildError, build_package
-from deb_packager.git_source import GitError
+from deb_packager.git_source import GitError, inspect_project
 from deb_packager.models import Profile
 from deb_packager.profiles import (
     ProfileError,
@@ -205,6 +205,12 @@ def create_app(profiles_dir: Path) -> FastAPI:
                 profile = load_profile(store.path(request.profile))
             except ProfileError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        # 构建只导出已提交内容，工作区有改动时直接拒绝，不启动任务。
+        try:
+            inspect_project(profile.project_dir)
+        except GitError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
         job = _Job(
             id=uuid.uuid4().hex,

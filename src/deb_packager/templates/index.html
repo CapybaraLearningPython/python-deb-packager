@@ -391,6 +391,7 @@
       font-size: 12px;
       line-height: 1.45;
       word-break: break-word;
+      white-space: pre-wrap;
     }
     .status::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--muted-2); }
     .status.running::before { background: var(--warn); }
@@ -770,8 +771,11 @@ function api(path, options = {}) {
     let body = null;
     try { body = text ? JSON.parse(text) : null; } catch { body = text; }
     if (!response.ok) {
-      const detail = body && body.detail ? JSON.stringify(body.detail) : text;
-      throw new Error(detail || response.statusText);
+      const detail = body && body.detail;
+      const message = typeof detail === "string"
+        ? detail
+        : detail ? JSON.stringify(detail) : text;
+      throw new Error(message || response.statusText);
     }
     return body;
   });

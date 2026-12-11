@@ -57,13 +57,19 @@ def inspect_project(project_dir: str | Path) -> tuple[Path, str, str]:
     prefix = "" if prefix == "." else prefix
     commit = _git(project, "rev-parse", "HEAD").stdout.decode().strip()
 
+    # pathspec 相对当前目录解析，必须在仓库根目录执行，否则子目录项目的
+    # 路径会被拼成 <project>/<project>，脏检查永远通过。
     status_args = ["status", "--porcelain", "--untracked-files=normal"]
     if prefix:
         status_args.extend(["--", prefix])
-    status = _git(project, *status_args).stdout.decode("utf-8", errors="replace").strip()
+    status = _git(repo_root, *status_args).stdout.decode(
+        "utf-8", errors="replace"
+    ).strip()
     if status:
         raise GitError(
-            "工作区不干净，先提交或清理后再打包：\n" + status
+            "工作区不干净，未提交的改动不会进入构建"
+            f"（构建只导出 HEAD={commit[:12]} 的已提交内容）：\n{status}\n"
+            "先提交或清理后再打包。"
         )
     return repo_root, prefix, commit
 
