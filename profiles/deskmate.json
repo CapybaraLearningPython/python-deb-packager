@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "package": "deskmate",
+  "version": "0.1.0",
+  "maintainer": "Eric <eric@example.com>",
+  "display_name": "Deskmate",
+  "description": "Deskmate: desk phone-usage monitor (no systemd service).",
+  "architecture": "auto",
+  "depends": [
+    "libportaudio2",
+    "libgl1"
+  ],
+  "project_dir": "/Users/lixinchen/Downloads/deskmate/zhuomiandazi",
+  "include": [],
+  "exclude": [
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "tests/**",
+    "docs/**"
+  ],
+  "install_root": "/home/radxa/deskmate/zhuomiandazi",
+  "python": "{root}/.venv/bin/python",
+  "requirements": "requirements.txt",
+  "dependencies_mode": "venv",
+  "base_python": "/usr/bin/python3.13",
+  "env_files": [],
+  "services": [],
+  "cleanup_paths": [],
+  "output_dir": "dist"
+}

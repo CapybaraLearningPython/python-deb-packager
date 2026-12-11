@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "package": "saurus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "maintainer": "you@example.com",
   "description": "Saurus agent",
   "display_name": "saurus",
@@ -19,6 +19,7 @@
   "install_root": "/home/radxa/saurus",
   "python": "{root}/.venv/bin/python",
   "requirements": "auto",
+  "dependencies_mode": "auto",
   "env_files": [
     {
       "source": ".env",
@@ -64,6 +65,7 @@
     "/etc/systemd/system/saurus.service",
     "/etc/systemd/system/saurus.service.d"
   ],
+  "writable_paths": [],
   "output_dir": "dist",
   "keep_remote": false
 }
