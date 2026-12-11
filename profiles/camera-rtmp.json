@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "package": "camera-rtmp",
+  "version": "1.0.7",
+  "maintainer": "Humanoid Robot Innovation Center <dev@robot.org>",
+  "description": "Camera RTMP streaming service (USB UVC -> H.264 -> RTMP).\n硬解路线 rotation 走 mppjpegdec，gamma 换算成相机硬件亮度。",
+  "display_name": "camera-rtmp",
+  "architecture": "arm64",
+  "depends": [
+    "python3"
+  ],
+  "project_dir": "/Users/lixinchen/projects/camera_rtmp_refactored",
+  "include": [],
+  "exclude": [
+    "docs/**",
+    "tests/**",
+    "dist/**",
+    "logs/**",
+    "k/**",
+    "config.json",
+    "**/__pycache__/**",
+    "**/*.pyc"
+  ],
+  "install_root": "/opt/camera-rtmp",
+  "python": "/usr/bin/python3",
+  "requirements": "requirements.txt",
+  "dependencies_mode": "vendor",
+  "env_files": [],
+  "services": [
+    {
+      "name": "camera-rtmp",
+      "exec": [
+        "{root}/main.py",
+        "/etc/camera-rtmp/config.json"
+      ],
+      "description": "Camera RTMP Streaming Service",
+      "user": "root",
+      "supplementary_groups": [],
+      "environment": {
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "working_directory": "{root}",
+      "after": [
+        "network-online.target"
+      ],
+      "wants": [
+        "network-online.target"
+      ],
+      "restart": "always",
+      "restart_sec": 10,
+      "timeout_stop_sec": 30,
+      "runtime_directory_mode": "0770",
+      "runtime_directory_preserve": true,
+      "unit_path": "/lib/systemd/system/{name}.service"
+    }
+  ],
+  "cleanup_paths": [
+    "/etc/systemd/system/camera-rtmp.service",
+    "/etc/systemd/system/camera-rtmp.service.d",
+    "/etc/systemd/system/camera_rtmp.service",
+    "/etc/systemd/system/camera_config_set.service"
+  ],
+  "writable_paths": [],
+  "output_dir": "dist",
+  "keep_remote": false
+}

@@ -359,6 +359,14 @@ def build_package(
                         timeout=1800,
                         env={"UV_COMPILE_BYTECODE": "0", "UV_NO_PROGRESS": "1"},
                     )
+                    # 有些 wheel/uv 版本仍会留下 __pycache__，deb 不允许这类文件。
+                    ssh.run(
+                        f"find {shlex.quote(vendor)} -type d -name __pycache__ "
+                        f"-prune -exec rm -rf {{}} + ; "
+                        f"find {shlex.quote(vendor)} -name '*.pyc' -delete",
+                        check=False,
+                        log_output=False,
+                    )
                 elif mode == "venv":
                     if venv_root is None:
                         raise BuildError("缺少 venv 路径")
@@ -384,6 +392,13 @@ def build_package(
                         "--no-build --link-mode=copy",
                         timeout=1800,
                         env={"UV_COMPILE_BYTECODE": "0", "UV_NO_PROGRESS": "1"},
+                    )
+                    ssh.run(
+                        f"find {shlex.quote(staged_venv)} -type d -name __pycache__ "
+                        f"-prune -exec rm -rf {{}} + ; "
+                        f"find {shlex.quote(staged_venv)} -name '*.pyc' -delete",
+                        check=False,
+                        log_output=False,
                     )
                     emit("修正 venv 内脚本路径 ...")
                     _rewrite_venv_paths(ssh, staged_venv, remote_stage)
