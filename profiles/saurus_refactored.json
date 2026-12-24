@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "package": "saurus-refactored",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "maintainer": "you@example.com",
   "description": "Saurus Refactored robot agent",
   "display_name": "Saurus Refactored",
@@ -24,8 +24,8 @@
   "dependencies_mode": "vendor",
   "env_files": [
     {
-      "source": "wheels/saurus_core-0.1.8-py3-none-any.whl",
-      "target": "{root}/wheels/saurus_core-0.1.8-py3-none-any.whl",
+      "source": "wheels/saurus_core-0.1.9-py3-none-any.whl",
+      "target": "{root}/wheels/saurus_core-0.1.9-py3-none-any.whl",
       "mode": "0644"
     }
   ],
