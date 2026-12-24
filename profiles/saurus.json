@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "package": "saurus",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "maintainer": "you@example.com",
   "description": "Saurus agent",
   "display_name": "saurus",

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "package": "rayx-upper-computer",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "maintainer": "Eric <eric@example.com>",
   "description": "RayX upper-computer service for the robot.",
   "display_name": "RayX Upper Computer",
