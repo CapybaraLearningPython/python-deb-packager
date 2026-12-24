@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "package": "saurus-refactored",
+  "version": "0.1.0",
+  "maintainer": "you@example.com",
+  "description": "Saurus Refactored robot agent",
+  "display_name": "Saurus Refactored",
+  "architecture": "auto",
+  "depends": [
+    "libportaudio2"
+  ],
+  "project_dir": "/Users/lixinchen/projects/saurus_refactored",
+  "include": [],
+  "exclude": [
+    "tests/**",
+    "docs/**",
+    "wheels/**",
+    "**/__pycache__/**",
+    "**/*.pyc"
+  ],
+  "install_root": "/home/radxa/saurus_refactored",
+  "python": "/home/radxa/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/bin/python3.14",
+  "requirements": "auto",
+  "dependencies_mode": "vendor",
+  "env_files": [
+    {
+      "source": "wheels/saurus_core-0.1.8-py3-none-any.whl",
+      "target": "{root}/wheels/saurus_core-0.1.8-py3-none-any.whl",
+      "mode": "0644"
+    }
+  ],
+  "services": [
+    {
+      "name": "saurus-refactored",
+      "exec": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8050"
+      ],
+      "description": "Saurus Refactored robot agent",
+      "user": "radxa",
+      "group": "radxa",
+      "supplementary_groups": [],
+      "environment": {
+        "HOME": "/home/radxa",
+        "PYTHONUNBUFFERED": "1"
+      },
+      "working_directory": "{root}",
+      "after": [
+        "network-online.target",
+        "robotd.service"
+      ],
+      "wants": [
+        "network-online.target"
+      ],
+      "restart": "on-failure",
+      "restart_sec": 10,
+      "timeout_stop_sec": 20,
+      "runtime_directory_mode": "0770",
+      "runtime_directory_preserve": false,
+      "unit_path": "/lib/systemd/system/{name}.service"
+    }
+  ],
+  "cleanup_paths": [
+    "/etc/systemd/system/saurus.service",
+    "/etc/systemd/system/saurus.service.d",
+    "/etc/systemd/system/saurus-refactored.service",
+    "/etc/systemd/system/saurus-refactored.service.d",
+    "/lib/systemd/system/saurus.service",
+    "/lib/systemd/system/saurus.service.d"
+  ],
+  "writable_paths": [],
+  "postinst_enabled": true,
+  "postinst_script": "postinst.sh",
+  "postinst_position": "before",
+  "output_dir": "dist",
+  "keep_remote": false
+}
