@@ -153,7 +153,7 @@ class SshClient:
         if not env:
             return command
         prefix = " ".join(f"{key}={shlex.quote(value)}" for key, value in env.items())
-        return f"env {prefix} {command}"
+        return f"env {prefix} sh -c {shlex.quote(command)}"
 
     def run(
         self,

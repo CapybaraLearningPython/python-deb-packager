@@ -149,6 +149,9 @@ class Profile(BaseModel):
     cleanup_paths: list[str] = Field(default_factory=list)
     install_user: str | None = None
     writable_paths: list[str] = Field(default_factory=list)
+    postinst_enabled: bool = False
+    postinst_script: str | None = None
+    postinst_position: Literal["before", "after"] = "before"
     output_dir: str = "dist"
     keep_remote: bool = False
 
@@ -199,6 +202,14 @@ class Profile(BaseModel):
             raise ValueError("install_user must be a local user name")
         return value
 
+    @field_validator("postinst_script")
+    @classmethod
+    def _validate_postinst_script(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
     @field_validator("base_python")
     @classmethod
     def _validate_base_python(cls, value: str | None) -> str | None:
@@ -210,6 +221,12 @@ class Profile(BaseModel):
         if not value.startswith("/"):
             raise ValueError("base_python must be an absolute path on the target")
         return value
+
+    @model_validator(mode="after")
+    def _validate_postinst(self) -> Profile:
+        if self.postinst_enabled and not self.postinst_script:
+            raise ValueError("postinst_script is required when postinst_enabled is true")
+        return self
 
     @model_validator(mode="after")
     def _validate_writable_paths(self) -> Profile:

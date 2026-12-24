@@ -129,6 +129,9 @@ DEB_PACKAGER_PASSWORD=<密码> uv run deb-packager build profiles/rayx.json \
 | `cleanup_paths` | postinst 删除的旧 unit 或 drop-in |
 | `install_user` | 安装后将可写目录 chown 给该用户（使用其登录组） |
 | `writable_paths` | 运行期需要写入的目录，必须在 `install_root` 内；`{root}` 表示整个安装目录 |
+| `postinst_enabled` | 是否启用自定义 postinst，默认 `false`；未启用时忽略 `postinst_script`，不检查文件是否存在 |
+| `postinst_script` | 启用时必填；脚本路径（相对 `project_dir` 或绝对路径），内容并入生成的 postinst，以 root 在 `set -e` 下执行 |
+| `postinst_position` | 自定义脚本插入位置：`before`（清理和目录授权之后、启动服务之前，默认）或 `after`（服务重启与状态检查之后） |
 | `output_dir` | 产物目录，默认 `dist`；相对路径基于服务进程的当前目录 |
 | `keep_remote` | 保留目标机临时目录，排查用 |
 

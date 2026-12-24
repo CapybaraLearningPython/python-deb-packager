@@ -658,6 +658,10 @@
 
           <section id="section-env" class="config-section" role="tabpanel">
             <div id="env-files"></div>
+            <p class="hint" style="margin:10px 0 0">
+              外部文件为 .whl 时，构建会在安装根目录下执行依赖安装；包内路径需与 requirements 里的相对路径对应，例如
+              <code>{root}/wheels/pkg.whl</code>。
+            </p>
             <button class="btn btn-sm" onclick="addEnvFile()">添加文件</button>
           </section>
 
@@ -697,6 +701,17 @@
               <div class="field">
                 <div class="label-row"><label for="p-writable">运行期可写目录</label><span class="hint">每行一个，chown 给属主</span></div>
                 <textarea id="p-writable" rows="2" placeholder="{root}/config"></textarea>
+              </div>
+            </div>
+            <label class="checkline" style="margin-top:12px"><input id="p-postinst-enabled" type="checkbox"> 启用自定义 postinst 脚本</label>
+            <div class="grid-2" style="margin-top:12px">
+              <div class="field"><label for="p-postinst-script">自定义 postinst 脚本</label><input id="p-postinst-script" placeholder="deploy/postinst.sh（相对项目根目录）"></div>
+              <div class="field">
+                <label for="p-postinst-position">脚本插入位置</label>
+                <select id="p-postinst-position">
+                  <option value="before">启动服务前</option>
+                  <option value="after">启动服务后</option>
+                </select>
               </div>
             </div>
           </section>
@@ -1094,6 +1109,9 @@ function blankProfile() {
     env_files: [],
     services: [],
     cleanup_paths: [],
+    postinst_enabled: false,
+    postinst_script: null,
+    postinst_position: "before",
     output_dir: "dist",
     keep_remote: false,
   };
@@ -1110,6 +1128,18 @@ function envRow(item = {}) {
       <div class="field"><label>包内路径</label><input data-env="target" value="${esc(item.target || "{root}/.env")}"></div>
       <div class="field"><label>权限</label><input data-env="mode" value="${esc(item.mode || "0644")}"></div>
     </div>`;
+  const sourceInput = wrap.querySelector('[data-env="source"]');
+  const targetInput = wrap.querySelector('[data-env="target"]');
+  sourceInput.addEventListener("change", () => {
+    const source = sourceInput.value.trim().replace(/^\.\//, "");
+    const target = targetInput.value.trim();
+    if (source.toLowerCase().endsWith(".whl") && (!target || target === "{root}/.env")) {
+      targetInput.value = source.startsWith("/")
+        ? `{root}/${source.split("/").pop()}`
+        : `{root}/${source}`;
+      formChanged();
+    }
+  });
   $("env-files").appendChild(wrap);
 }
 
@@ -1266,6 +1296,9 @@ function readForm(base = model || {}) {
     cleanup_paths: lines("p-cleanup"),
     install_user: val("p-install-user") || null,
     writable_paths: lines("p-writable"),
+    postinst_enabled: $("p-postinst-enabled").checked,
+    postinst_script: val("p-postinst-script") || null,
+    postinst_position: $("p-postinst-position").value,
     output_dir: val("p-output") || "dist",
     keep_remote: $("p-keep-remote").checked,
   });
@@ -1293,6 +1326,9 @@ function fillForm(profile) {
   $("p-install-user").value = profile.install_user || "";
   $("p-writable").value = (profile.writable_paths || []).join("\n");
   $("p-cleanup").value = (profile.cleanup_paths || []).join("\n");
+  $("p-postinst-enabled").checked = !!profile.postinst_enabled;
+  $("p-postinst-script").value = profile.postinst_script || "";
+  $("p-postinst-position").value = profile.postinst_position || "before";
 
   $("env-files").innerHTML = "";
   for (const item of profile.env_files || []) envRow(item);

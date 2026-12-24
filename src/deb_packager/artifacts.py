@@ -1,13 +1,14 @@
 """生成 deb 里的元数据、systemd unit 和维护脚本。
 
-所有内容都由模板生成，profile 里不能直接塞任意 shell。这样 OTA 侧的
-postinst/prerm 行为是可预期、可校验的。
+除可选的自定义 postinst 脚本文件外，内容都由模板生成，profile 里不能直接
+塞任意 shell。这样 OTA 侧的 postinst/prerm 行为可预期、可校验。
 """
 
 from __future__ import annotations
 
 import re
 import shlex
+from pathlib import Path
 
 from deb_packager.models import Profile, ServiceConfig, render
 
@@ -186,9 +187,24 @@ def render_preinst(profile: Profile) -> str:
     return "\n".join(lines)
 
 
+def _postinst_script_lines(profile: Profile) -> list[str]:
+    if not profile.postinst_enabled or not profile.postinst_script:
+        return []
+    path = Path(profile.postinst_script).expanduser()
+    if not path.is_absolute():
+        path = Path(profile.project_dir) / path
+    if not path.is_file():
+        raise ValueError(f"postinst script not found: {path}")
+    content = path.read_text(encoding="utf-8").strip("\n")
+    if not content:
+        return []
+    return ["# 自定义 postinst 脚本", *content.splitlines(), ""]
+
+
 def render_postinst(profile: Profile) -> str:
     """生成 postinst：清旧 unit、修可写目录权限、注册并重启服务。"""
     services = [service.name for service in profile.services]
+    custom = _postinst_script_lines(profile)
     lines = [
         "#!/bin/sh",
         "set -e",
@@ -200,6 +216,8 @@ def render_postinst(profile: Profile) -> str:
     ownership = _render_ownership(profile)
     if ownership:
         lines.extend(["", "# 运行期需要写入的目录，chown 给安装用户。", *ownership])
+    if custom and profile.postinst_position == "before":
+        lines.extend(["", *custom])
     lines.extend(
         [
             "",
@@ -224,6 +242,8 @@ def render_postinst(profile: Profile) -> str:
                 f'|| echo "warning: {name} is not active" >&2',
             ]
         )
+    if custom and profile.postinst_position == "after":
+        lines.extend(["", *custom])
     lines.append("")
     return "\n".join(lines)
 

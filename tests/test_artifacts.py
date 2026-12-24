@@ -98,6 +98,59 @@ def test_postinst_chowns_writable_paths() -> None:
     assert "warning: install_user ubuntu not found" in postinst
 
 
+def test_postinst_custom_script_positions(tmp_path) -> None:
+    script = tmp_path / "postinst.sh"
+    script.write_text("echo custom-before\necho custom-after\n", encoding="utf-8")
+    base = _profile().model_copy(update={"project_dir": str(tmp_path)})
+
+    before = render_postinst(
+        base.model_copy(
+            update={"postinst_enabled": True, "postinst_script": "postinst.sh"}
+        )
+    )
+    assert "echo custom-before" in before
+    assert before.index("echo custom-before") < before.index("systemctl daemon-reload")
+
+    after = render_postinst(
+        base.model_copy(
+            update={
+                "postinst_enabled": True,
+                "postinst_script": str(script),
+                "postinst_position": "after",
+            }
+        )
+    )
+    assert after.index("echo custom-after") > after.index("systemctl is-active")
+
+
+def test_postinst_missing_script_rejected(tmp_path) -> None:
+    profile = _profile().model_copy(
+        update={
+            "project_dir": str(tmp_path),
+            "postinst_enabled": True,
+            "postinst_script": "missing.sh",
+        }
+    )
+    with pytest.raises(ValueError, match="postinst script not found"):
+        render_postinst(profile)
+
+
+def test_postinst_disabled_ignores_script(tmp_path) -> None:
+    profile = _profile().model_copy(
+        update={
+            "project_dir": str(tmp_path),
+            "postinst_script": "missing.sh",
+        }
+    )
+    postinst = render_postinst(profile)
+    assert "自定义 postinst" not in postinst
+
+
+def test_postinst_enabled_requires_script() -> None:
+    with pytest.raises(ValueError, match="postinst_script is required"):
+        Profile.model_validate(_profile().model_dump() | {"postinst_enabled": True})
+
+
 def test_postinst_rejects_writable_path_outside_root() -> None:
     profile = _profile().model_copy(
         update={"install_user": "ubuntu", "writable_paths": ["/etc/robot"]}

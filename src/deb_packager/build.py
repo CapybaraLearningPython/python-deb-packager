@@ -117,16 +117,39 @@ def _check_env_files(profile: Profile) -> None:
             raise BuildError(f"env file not found: {path}")
 
 
+def _check_postinst_script(profile: Profile) -> None:
+    if not profile.postinst_enabled or not profile.postinst_script:
+        return
+    path = Path(profile.postinst_script).expanduser()
+    if not path.is_absolute():
+        path = Path(profile.project_dir) / path
+    if not path.is_file():
+        raise BuildError(f"postinst script not found: {path}")
+
+
+def _has_wheel_env_file(profile: Profile) -> bool:
+    """外部文件里有没有本地 wheel：有则依赖安装要在安装根目录下执行。"""
+    return any(item.source.lower().endswith(".whl") for item in profile.env_files)
+
+
+def _requirements_install_cwd(profile: Profile, install_root: str) -> str | None:
+    return install_root if _has_wheel_env_file(profile) else None
+
+
 def _requirements_install_command(
     uv: str,
     python: str,
     vendor: str,
     requirements: str,
+    cwd: str | None = None,
 ) -> str:
-    return (
+    command = (
         f"{uv} pip install --python {python} --target {vendor} "
         f"-r {requirements} --no-build --link-mode=copy"
     )
+    if cwd:
+        return f"cd {shlex.quote(cwd)} && {command}"
+    return command
 
 
 def _resolve_base_python(
@@ -271,6 +294,7 @@ def build_package(
         raise BuildError(str(exc)) from exc
 
     _check_env_files(profile)
+    _check_postinst_script(profile)
     project = Path(profile.project_dir)
     log(f"检查 git 工作区：{project}")
     work = Path(tempfile.mkdtemp(prefix="deb-packager-build-"))
@@ -347,11 +371,15 @@ def build_package(
                     vendor = f"{remote_stage}{stage.install_root}/vendor"
                     ssh.mkdir_p(vendor)
                     uv = ssh.ensure_uv(architecture)
+                    install_cwd = _requirements_install_cwd(
+                        profile, f"{remote_stage}{stage.install_root}"
+                    )
                     command = _requirements_install_command(
                         uv,
                         python,
                         vendor,
                         f"{remote_work}/requirements.txt",
+                        cwd=install_cwd,
                     )
                     emit("安装依赖到 vendor/ ...")
                     ssh.run(
@@ -385,8 +413,12 @@ def build_package(
                         env={"UV_NO_PROGRESS": "1"},
                     )
                     emit("安装依赖到 venv ...")
+                    install_cwd = _requirements_install_cwd(
+                        profile, f"{remote_stage}{stage.install_root}"
+                    )
+                    prefix = f"cd {shlex.quote(install_cwd)} && " if install_cwd else ""
                     ssh.run(
-                        f"{shlex.quote(uv)} pip install "
+                        f"{prefix}{shlex.quote(uv)} pip install "
                         f"--python {shlex.quote(staged_venv + '/bin/python')} "
                         f"-r {shlex.quote(remote_work + '/requirements.txt')} "
                         "--no-build --link-mode=copy",

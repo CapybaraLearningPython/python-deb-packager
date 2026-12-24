@@ -99,6 +99,9 @@ uv run deb-packager list
 | `cleanup_paths` | postinst 里删除的旧 unit/drop-in，例如 `deploy.sh` 遗留文件 |
 | `install_user` | 可选；安装后把可写目录 chown 给这个用户（用其登录组） |
 | `writable_paths` | 运行期需要写入的目录，每项渲染后必须在 `install_root` 内；`{root}` 表示整个安装目录 |
+| `postinst_enabled` | 是否启用自定义 postinst，默认 `false`；未启用时忽略脚本路径 |
+| `postinst_script` | 启用时必填；自定义 postinst 脚本路径（相对 `project_dir` 或绝对路径） |
+| `postinst_position` | 自定义脚本位置：`before`（启动服务前，默认）或 `after`（启动服务后） |
 | `output_dir` | 产物目录，默认 `dist/` |
 | `keep_remote` | 保留目标机临时目录，排查用 |
 
